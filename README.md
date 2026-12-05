@@ -88,11 +88,11 @@ Counted at the last update; run `bash scripts/stats.sh` to refresh rather than t
 
 |                                 |    Count |
 | ------------------------------- | -------: |
-| Markdown reference files        |      185 |
+| Markdown reference files        |      186 |
 | Total words                     | ~370,000 |
 | Source PDFs (local, gitignored) |       14 |
 | Online tools catalogued         |       74 |
-| Distinct video sources          |      109 |
+| Distinct video sources          |      110 |
 
 ### Historical color science
 

@@ -2,7 +2,7 @@
 
 Curated transcripts, notes, and source material for the `color-expert` skill.
 
-**185 files** — `historical/` (21), `contemporary/` (86), `techniques/` (78).
+**186 files** — `historical/` (21), `contemporary/` (87), `techniques/` (78).
 
 This page is the cheap map: one line per file, grouped by directory, meant to be read whole. The
 one-liner is a pointer, not a summary — when a line looks right, open the file.
@@ -129,6 +129,7 @@ opening only when this page is too terse to choose between two files:
 - [`pointers-gamut-real-surface-colors.md`](contemporary/pointers-gamut-real-surface-colors.md) — Practical gamut for real diffusely reflecting surfaces.
 - [`schloss-palmer-color-combinations.md`](contemporary/schloss-palmer-color-combinations.md) — 2011 paper separating pair preference, harmony, and figural-color preference.
 - [`scienceclic-geometry-of-colours.md`](contemporary/scienceclic-geometry-of-colours.md) — 20-min unified history of color as geometry: 1D spectrum → +saturation → Newton's circle → cone → Helmholtz's…
+- [`understanding-color-blender-guru.md`](contemporary/understanding-color-blender-guru.md): Blender Guru's 2014 primer for 3D artists: saturation and value before hue; six RYB-wheel harmonies; the weaker colour dominates, saturated colour comes in splashes.
 - [`vision-encoder-color-thresholds-ehab.md`](contemporary/vision-encoder-color-thresholds-ehab.md) — 50+ frozen encoders tested against CIEDE2000 discrimination ellipses (18 refs × 4 chroma levels, L = 50).
 - [`warm-cool-color-temperature.md`](contemporary/warm-cool-color-temperature.md) — Temperature = systematic hue + saturation shift, not just hue rotation.
 - [`web-wheel-web-safe-colors.md`](contemporary/web-wheel-web-safe-colors.md) — 216 colors (6 hex values per channel). Linda Weinman 1996. Relevant ~1996–2006.

@@ -204,7 +204,7 @@ Grayscale is a quick sanity check for lightness separation, not an accessibility
 
 ### The 60-30-10 rule
 
-60% dominant color, 30% secondary, 10% accent. One color dominates to prevent "three equally-sized gorillas fighting."
+60% dominant color, 30% secondary, 10% accent. One color dominates to prevent "three equally-sized gorillas fighting." The dominant one is the weaker, more desaturated colour, and the most saturated colour is the 10% splash. Never split a complementary pair 50/50 or a tetrad 25% each; put one pair in the foreground and the other behind (Blender Guru, `references/contemporary/understanding-color-blender-guru.md`).
 
 ## Pigment Mixing — Not What You Think
 
