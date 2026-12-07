@@ -10,7 +10,7 @@ refs() { find "$1" -name '*.md' ! \( "${NAV[@]}" \); }
 rows() { echo $(( $(grep -c '^| ' "$1") - 2 )); }   # minus header and separator
 
 printf 'Markdown reference files   %6d\n' "$(refs references | wc -l)"
-for d in historical contemporary techniques; do
+for d in dataviz historical contemporary techniques; do
   printf '  %-23s %6d\n' "$d/" "$(refs "references/$d" | wc -l)"
 done
 printf 'Total words                %6d\n' "$(refs references | xargs cat | wc -w)"

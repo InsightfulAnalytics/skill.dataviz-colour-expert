@@ -1,6 +1,65 @@
-# color-expert
+# dataviz-colour-expert
 
-An [agent skill](https://agentskills.io) that turns your coding agent into a color science expert. Built from resources I keep looking up, returning to, and sharing with others.
+An [agent skill](https://agentskills.io) for choosing colours for data visualisation: charts,
+dashboards, maps and report themes. It is a fork of meodai's
+[color-expert](https://github.com/meodai/skill.color-expert) (CC BY 4.0), rebuilt so that advice
+written for data visualisation leads and the general colour science supports it.
+
+## What this fork changes
+
+- **Primary tier: colour for data visualisation.** `references/dataviz/` distils Datawrapper's colour
+  advice (mostly Lisa Charlotte Muth's blog posts and the Datawrapper docs) into seven topic notes:
+  scale types, categorical palettes, emphasis and grey, accessibility, maps, dark mode and print, and
+  beautiful colours. Every rule cites its post and date, and each note says where the advice changed
+  over the years and where it clashes with measured research. The skill's existing data-vis
+  references (viridis, CuspHanger, Wijffelaars, category-colors, cubehelix, Color Buddy,
+  colour-vision notes, GenColor) sit in the same tier, below Datawrapper.
+- **Secondary tier: general colour knowledge.** Colour spaces, gamut mapping, design tokens, CSS
+  colour, accessibility numbers, harmony and palette tools stay in `SKILL.md` because they inform
+  dashboards. They lose any conflict with the primary tier.
+- **Moved, not deleted.** Art and generative modes, pigment mixing, temperature, naming, history
+  and the full tool list moved from `SKILL.md` to `references/general-colour.md`. Every upstream
+  reference file is kept.
+- **A decision procedure.** `SKILL.md` opens with seven steps for any chart colour question: what
+  colour encodes, scale type, building the colours, grey and emphasis, classes and interpolation,
+  labels and keys, checks.
+- **The palette journey.** Creating a palette ends in an HTML mockup the user picks from, built from
+  `assets/palette-mockup.html` (below).
+- **User-invoked only** (`disable-model-invocation: true`): it loads when you type
+  `/dataviz-colour-expert`.
+
+## The palette mockup
+
+`assets/palette-mockup.html` is one self-contained, offline page. The skill copies it into a
+throwaway prototype folder for each job, fills in the candidate palettes as JSON, adds any charts
+the user asks for, and opens it in the browser. Each candidate is shown on the same sample
+dashboard, with measured checks under every scale (contrast against the card, OKLCH lightness per
+step, minimum OKLab distance, also under colour-vision simulation).
+
+![Three candidate palettes on a sample sales dashboard, light background](assets/screenshots/palette-mockup-light.png)
+
+Simulate protan, deutan, tritan or greyscale vision; here deutan:
+
+![The same dashboard under deutan simulation](assets/screenshots/palette-mockup-deutan.png)
+
+Switch to the dark background:
+
+![A second candidate on the dark background](assets/screenshots/palette-mockup-dark.png)
+
+Add the user's own charts alongside the standard samples (waterfall, table heatmap, donut, bar,
+stacked bar, line, area, scatter, KPI with sparkline, or any chart written in JS):
+
+![A "Your charts" section with a waterfall, a table heatmap and a donut](assets/screenshots/palette-mockup-your-charts.png)
+
+Pick a candidate to copy it out as palette JSON, a Power BI theme `dataColors` snippet, or CSS
+custom properties:
+
+![The pick panel with palette JSON, Power BI theme and CSS custom properties](assets/screenshots/palette-mockup-pick.png)
+
+## Upstream: color-expert
+
+What follows is meodai's README for the upstream skill, kept for its history and credits. The
+counts below include this fork's additions.
 
 ## What this is
 
@@ -88,8 +147,8 @@ Counted at the last update; run `bash scripts/stats.sh` to refresh rather than t
 
 |                                 |    Count |
 | ------------------------------- | -------: |
-| Markdown reference files        |      186 |
-| Total words                     | ~370,000 |
+| Markdown reference files        |      194 |
+| Total words                     | ~397,000 |
 | Source PDFs (local, gitignored) |       14 |
 | Online tools catalogued         |       74 |
 | Distinct video sources          |      110 |

@@ -1,0 +1,979 @@
+<!--
+Palette mockup template.
+
+What it is: one self-contained, offline HTML page that shows candidate chart palettes on a sample
+dashboard so a person can compare them and pick one. It draws, for the palette chosen in the tabs:
+  - sample charts matched to scale type (categorical lines and stacked bars, one emphasised series on
+    grey, a sequential heatmap, a diverging tile map), inside a dashboard frame with a title, a filter
+    bar and KPI tiles;
+  - protan, deutan, tritan and greyscale simulation (Machado 2009, severity 1.0, in linear RGB) and a
+    light/dark background switch;
+  - measured checks under each scale: WCAG contrast against the card, OKLCH L per step, and the minimum
+    OKLab distance between colours (all pairs for categorical, neighbours for the ramps), also under CVD.
+Pick copies out the palette JSON, a Power BI theme snippet and CSS custom properties.
+
+Use it per job: copy this file into a throwaway prototype folder, then edit the copy. Do not edit the
+skill's template for a job.
+
+Fill it in: edit the JSON block with id "mockup-config" below. Keys:
+  title                    page heading
+  subtitle                 optional line under the heading
+  background, card, text   light page background, chart card fill and text colour (hex)
+  darkBackground, darkCard, darkText   the same for the dark switch
+  inUse                    optional "light" or "dark": which background the report uses (labels the switch)
+  dashboardTitle, dashboardMeta        optional heading and meta line of the dashboard frame
+  encodes                  optional chips: [{ "field": "Product line", "use": "categorical, 6" }]
+  palettes                 [{ "name", "note"?, "categorical": [hex...], "sequential": [hex...],
+                              "diverging": [hex...], "emphasis"?: hex, "grey"?: hex }]
+                           Ramps run low to high; a diverging ramp has its neutral in the middle.
+                           Any of the three scale arrays may be left out: charts that need it show
+                           "not supplied".
+  customCharts             optional charts of the user's own, drawn in a "Your charts" section after
+                           the standard samples (never instead of them):
+                           [{ "title", "kind", "scale": "categorical" | "sequential" | "diverging",
+                              "caption"?, "span"?: 2 | 3 | 6, "data"?: ... }]
+    kinds and data shapes (leave data out to get plausible sample data):
+      bar            [{ "label", "value" }]
+      stacked-bar    { "categories": [...], "series": [{ "name", "values": [...] }] }
+      line, area     { "x": [...], "series": [{ "name", "values": [...] }] }
+      scatter        [{ "x", "y", "group"?, "value"? }]  (group colours categorical; value colours ramps)
+      donut          [{ "label", "value" }]
+      table-heat     { "columns": [...], "rows": [{ "label", "values": [...] }] }
+      kpi-sparkline  [{ "label", "value", "delta"?, "values": [...] }]
+      waterfall      [{ "label", "value"?, "total"?: true }]  (a total shows value, else the running sum)
+
+Config from a file: open the page as palette-mockup.html?config=job.json to fetch the same JSON from a
+file next to the page. Browsers block that fetch on file:// pages, so serve the folder (for example
+python3 -m http.server) or the inline block is used, with a notice.
+Other URL parameters: palette=<number or name>, bg=dark, sim=protan|deutan|tritan|grey, pick=1.
+
+A one-off chart written in JS: add a script after the page's own script:
+  <script>
+    addMockupChart({
+      title: "Margin by store", scale: "sequential",   // scale is optional; caption and span too
+      render(svg, palette, theme) {
+        // svg: an empty <svg> with viewBox "0 0 400 200" (change it if you need).
+        // palette: { name, note, categorical, sequential, diverging, emphasis, grey } (missing = null)
+        // theme: { mode, background, card, text, muted, grid, line, context }
+        svg.innerHTML = '<rect x="10" y="10" width="80" height="40" fill="' + palette.sequential[3] + '"/>';
+      }
+    });
+  </script>
+It is redrawn on every palette, background and simulation change, with the same simulation filters.
+If a chart throws, its card shows the error and <html> gets data-mockup-error="1"; a loaded page has
+data-mockup-ready="1".
+-->
+<!doctype html>
+<html lang="en" data-bg="light" data-sim="none">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palette mockup</title>
+<script type="application/json" id="mockup-config">
+{
+  "title": "Palette mockup: sales dashboard colours",
+  "subtitle": "",
+  "background": "#EEF1F5",
+  "card": "#FFFFFF",
+  "text": "#1B2430",
+  "darkBackground": "#12161C",
+  "darkCard": "#1E2530",
+  "darkText": "#E7EBF0",
+  "inUse": "light",
+  "dashboardTitle": "Regional sales overview",
+  "dashboardMeta": "Year to date, sample data",
+  "encodes": [
+    { "field": "Product line", "use": "categorical, 6" },
+    { "field": "Orders", "use": "sequential, 7 steps" },
+    { "field": "Change vs last year", "use": "diverging, 7 steps" },
+    { "field": "North", "use": "one emphasis on grey" }
+  ],
+  "palettes": [
+    { "name": "Candidate 1", "note": "muted, blue ramp",
+      "categorical": ["#1F8FC4","#E0703C","#4C9A2A","#B2539A","#E6B32B","#5F6F81"],
+      "sequential": ["#E4EEF8","#C3D9EE","#98C1E2","#6AA4D3","#4285C0","#2366A6","#0B4884"],
+      "diverging": ["#B2182B","#E0745A","#F4C3A9","#EDEDED","#A9CCE3","#5596C8","#1F5C99"],
+      "emphasis": "#1F8FC4" },
+    { "name": "Candidate 2", "note": "Okabe-Ito, viridis",
+      "categorical": ["#E69F00","#56B4E9","#009E73","#F0E442","#0072B2","#D55E00"],
+      "sequential": ["#FDE725","#A0DA39","#4AC16D","#1FA187","#277F8E","#365C8D","#46327E"],
+      "diverging": ["#762A83","#AF8DC3","#E7D4E8","#F7F7F7","#D9F0D3","#7FBF7B","#1B7837"] },
+    { "name": "Candidate 3", "note": "warm-cool, teal ramp",
+      "categorical": ["#4E79A7","#F28E2B","#E15759","#76B7B2","#59A14F","#EDC948"],
+      "sequential": ["#DFF2EF","#B6E0DA","#89CBC4","#5CB3AC","#38978F","#1F7A74","#0B5A57"],
+      "diverging": ["#8C510A","#D8B365","#F6E8C3","#F5F5F5","#C7EAE5","#5AB4AC","#01665E"] }
+  ],
+  "customCharts": []
+}
+</script>
+<style>
+  :root{
+    --accent:#8B5CF6;
+    --font:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    --page:#EEF1F5;--card:#FFFFFF;--ink:#1B2430;--muted:#5B6675;--grid:#E3E7ED;--line:#D6DCE4;--context:#B9C0CA;--chip:#F4F6F9;--sel:#1B2430;--selInk:#FFFFFF;
+  }
+  html[data-bg="light"]{--pass:#DCEFE3;--passInk:#1E5B35;--warn:#FBEBC8;--warnInk:#6B4A00;--info:#E4E9F0;--infoInk:#36414F;--errBg:#FBE0DE;--errInk:#7A1D16}
+  html[data-bg="dark"]{--pass:#1F3A2A;--passInk:#A8DDB9;--warn:#3D3217;--warnInk:#F2D58C;--info:#2A3340;--infoInk:#C3CCD8;--errBg:#3F1F1C;--errInk:#F4B4AC}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);font:13px/1.4 var(--font);transition:background .15s}
+  .wrap{max-width:1280px;margin:0 auto;padding:18px 20px 60px}
+  h1,h2,h3{margin:0;font-weight:600}
+  button,select{font:inherit;color:inherit}
+
+  /* notices */
+  .notice{display:grid;gap:4px;margin-bottom:12px}
+  .notice div{border-radius:7px;padding:6px 10px;font-size:12px}
+  .notice .warn{background:var(--warn);color:var(--warnInk)}
+  .notice .err{background:var(--errBg);color:var(--errInk)}
+
+  /* header */
+  .head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .head .sub{color:var(--muted);font-size:12px;margin-top:3px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:11.5px}
+  .tabs{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:7px;cursor:pointer;display:flex;gap:6px;align-items:center}
+  .tab[aria-selected="true"]{background:var(--sel);color:var(--selInk);border-color:var(--sel)}
+  .tab .mini{display:inline-flex;height:10px;border-radius:2px;overflow:hidden}
+  .tab .mini i{width:7px;height:10px;display:block}
+  .tab .badge{font-size:10px;background:var(--accent);color:#fff;border-radius:6px;padding:0 5px}
+  .pick{border:1px solid var(--ink);background:transparent;padding:6px 12px;border-radius:7px;cursor:pointer;margin-left:6px}
+  .encodes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:14px}
+  .encodes b{color:var(--ink);font-weight:600}
+  .chip{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:2px 9px}
+
+  /* toolbar */
+  .toolbar{display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin:4px 0 22px}
+  .seg{display:inline-flex;align-items:center;gap:8px;padding:6px 8px}
+  .seg .lab{color:var(--muted);font-size:12px}
+  .seg .btns{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--card)}
+  .seg button{border:0;background:transparent;padding:5px 11px;cursor:pointer;border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+  .seg button[aria-pressed="true"]{background:var(--sel);color:var(--selInk)}
+  .swdot{display:inline-block;width:10px;height:10px;border-radius:2px;border:1px solid var(--line);vertical-align:-1px;margin-right:4px}
+
+  /* simulation scope */
+  html[data-sim="protan"] .sim{filter:url(#f-protan)}
+  html[data-sim="deutan"] .sim{filter:url(#f-deutan)}
+  html[data-sim="tritan"] .sim{filter:url(#f-tritan)}
+  html[data-sim="grey"] .sim{filter:url(#f-grey)}
+
+  /* pick panel */
+  .pickpanel{background:var(--card);border:1px solid var(--ink);border-radius:10px;padding:12px 16px 14px;margin-bottom:18px}
+  .pickpanel .ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+  .pickpanel .ph h2{font-size:14px}
+  .pickpanel .ph button{border:1px solid var(--line);background:transparent;border-radius:6px;padding:3px 9px;cursor:pointer}
+  .codes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .codes h3{font-size:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+  .codes h3 button{font-size:11px;font-weight:500;border:1px solid var(--line);background:var(--chip);border-radius:6px;padding:2px 9px;cursor:pointer}
+  .codes pre{margin:0;background:var(--chip);border:1px solid var(--line);border-radius:6px;padding:8px 10px;max-height:260px;overflow:auto;white-space:pre;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:11px;line-height:1.45}
+  .codes .hint{font-size:11px;color:var(--muted);margin-top:4px}
+  @media (max-width:980px){.codes{grid-template-columns:1fr}}
+
+  /* palette panel */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px 16px;margin-bottom:26px;overflow-x:auto}
+  .pnote{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .pnote b{color:var(--ink)}
+  .pgrid{display:grid;grid-template-columns:6fr 7fr 7fr;gap:22px;min-width:760px}
+  .pcol h3{font-size:12.5px;margin-bottom:6px;display:flex;justify-content:space-between;gap:6px}
+  .pcol h3 span{color:var(--muted);font-weight:400}
+  .strip{display:flex;height:38px;border-radius:5px;overflow:hidden}
+  .strip div{flex:1}
+  .checks{margin-top:12px;padding:8px 0 0}
+  .metrics{display:flex;margin-bottom:8px}
+  .metrics div{flex:1;text-align:center;font-size:10.5px;line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums}
+  .metrics div b{display:block;color:var(--ink);font-weight:600}
+  .metrics div.low b{color:var(--warnInk);background:var(--warn);border-radius:3px;margin:0 3px}
+  .rowlab{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:2px}
+  ul.sum{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+  ul.sum li{display:flex;gap:6px;align-items:baseline;font-size:11.5px}
+  .pill{font-size:10px;font-weight:600;border-radius:8px;padding:0 6px;flex:none}
+  .pill.pass{background:var(--pass);color:var(--passInk)}
+  .pill.warn{background:var(--warn);color:var(--warnInk)}
+  .pill.info{background:var(--info);color:var(--infoInk)}
+  .na{border:1.5px dashed var(--line);border-radius:6px;color:var(--muted);font-size:11.5px;padding:10px 12px;text-align:center}
+  .strip.empty{height:38px}
+
+  /* dashboard frame */
+  .dash{padding:0 0 14px}
+  .dtitle{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .dtitle h2{font-size:20px}
+  .dtitle .meta{color:var(--muted);font-size:12px}
+  .filterbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:12px}
+  .filterbar label{font-size:11.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+  .filterbar select{background:var(--chip);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+  .filterbar .reset{margin-left:auto;border:0;background:transparent;color:var(--muted);cursor:pointer;text-decoration:underline}
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:12px;margin-bottom:22px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+  .kpi .l{font-size:11.5px;color:var(--muted)}
+  .kpi .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+  .kpi .d{font-size:11px;color:var(--muted)}
+  .kpi svg{width:90px;height:34px;flex:none}
+  .charts{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px 8px;min-width:0}
+  .card.s2{grid-column:span 2}.card.s3{grid-column:span 3}.card.s6{grid-column:span 6}
+  .card h3{font-size:12.5px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .card h3 .type{font-size:10px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:0 6px;white-space:nowrap}
+  .card .cap{font-size:11px;color:var(--muted);margin:1px 0 4px;min-height:1px}
+  .card svg{width:100%;height:auto;display:block}
+  .card .na{margin-top:8px}
+  .card .cerr{background:var(--errBg);color:var(--errInk);border-radius:6px;padding:8px 10px;font-size:11.5px;margin-top:8px}
+  .yours{margin-top:26px}
+  .yours>h2{font-size:15px;margin-bottom:10px}
+  @media (max-width:980px){.charts{grid-template-columns:1fr 1fr}.card.s2,.card.s3,.card.s6{grid-column:span 1}.kpis{grid-template-columns:1fr 1fr}}
+  .ax text{fill:var(--muted);font-size:10px}
+  .gl{stroke:var(--grid);stroke-width:1}
+  .ctx{stroke:var(--context);fill:none;stroke-width:1.5}
+  .lbl{fill:var(--ink);font-size:10.5px}
+  .lblm{fill:var(--muted);font-size:10.5px}
+  .sep{stroke:var(--card);stroke-width:1.5}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="f-protan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.152286 1.052583 -0.204868 0 0  0.114503 0.786281 0.099216 0 0  -0.003882 -0.048116 1.051998 0 0  0 0 0 1 0"/></filter>
+    <filter id="f-deutan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.367322 0.860646 -0.227968 0 0  0.280085 0.672501 0.047413 0 0  -0.011820 0.042940 0.968881 0 0  0 0 0 1 0"/></filter>
+    <filter id="f-tritan" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="1.255528 -0.076749 -0.178779 0 0  -0.078411 0.930809 0.147602 0 0  0.004733 0.691367 0.303900 0 0  0 0 0 1 0"/></filter>
+    <filter id="f-grey" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/></filter>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <div class="notice" id="notice"></div>
+
+  <div class="head">
+    <div>
+      <h1 style="font-size:17px" id="title">Palette mockup</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+  </div>
+
+  <div class="encodes" id="encodes"></div>
+
+  <div class="toolbar">
+    <div class="seg">
+      <span class="lab">Simulate</span>
+      <span class="btns" id="simBtns">
+        <button data-sim="none">Normal vision</button><button data-sim="protan">Protan</button><button data-sim="deutan">Deutan</button><button data-sim="tritan">Tritan</button><button data-sim="grey">Greyscale</button>
+      </span>
+    </div>
+    <div class="seg">
+      <span class="lab">Background</span>
+      <span class="btns" id="bgBtns">
+        <button data-bg="light"><span class="swdot" id="dotLight"></span><span id="labLight">Light</span></button><button data-bg="dark"><span class="swdot" id="dotDark"></span><span id="labDark">Dark</span></button>
+      </span>
+    </div>
+  </div>
+
+  <section class="pickpanel" id="pickpanel" hidden></section>
+
+  <section class="panel">
+    <div class="pnote" id="pnote"></div>
+    <div class="pgrid">
+      <div class="pcol"><h3>Categorical <span id="hCat"></span></h3><div class="strip sim" id="sCat"></div></div>
+      <div class="pcol"><h3>Sequential <span id="hSeq"></span></h3><div class="strip sim" id="sSeq"></div></div>
+      <div class="pcol"><h3>Diverging <span id="hDiv"></span></h3><div class="strip sim" id="sDiv"></div></div>
+    </div>
+    <div class="checks">
+      <div class="pgrid">
+        <div id="cCat"></div><div id="cSeq"></div><div id="cDiv"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dash">
+    <div class="dtitle"><h2 id="dTitle">Regional sales overview</h2><span class="meta" id="dMeta"></span></div>
+    <div class="filterbar sim">
+      <label>Year <select><option>2026</option><option>2025</option></select></label>
+      <label>Region <select><option>All</option><option>North</option><option>South</option><option>East</option><option>West</option></select></label>
+      <label>Channel <select><option>All</option><option>Online</option><option>Store</option><option>Partner</option></select></label>
+      <button class="reset" type="button">Reset filters</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="charts">
+      <div class="card s2 sim"><h3>Orders by product line <span class="type">categorical</span></h3><div class="cap">Monthly orders, thousands</div><div id="chLines"></div></div>
+      <div class="card s2 sim"><h3>Revenue mix by region <span class="type">categorical</span></h3><div class="cap">Share of revenue by product line</div><div id="chBars"></div></div>
+      <div class="card s2 sim"><h3>North pulls ahead <span class="type">emphasis</span></h3><div class="cap">Revenue index, one series on grey</div><div id="chEmph"></div></div>
+      <div class="card s3 sim"><h3>Orders by weekday and week <span class="type">sequential</span></h3><div class="cap" id="capHeat">Orders per day, binned into classes</div><div id="chHeat"></div></div>
+      <div class="card s3 sim"><h3>Change in revenue by district <span class="type">diverging</span></h3><div class="cap">Versus last year, tile map</div><div id="chTiles"></div></div>
+    </div>
+
+    <section class="yours" id="yours" hidden>
+      <h2>Your charts</h2>
+      <div class="charts" id="yourCharts"></div>
+    </section>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- notices and error marker ---------- */
+function notice(msg, kind){
+  const d = document.createElement("div"); d.className = kind; d.textContent = msg; $("notice").appendChild(d);
+  if(kind === "err") document.documentElement.dataset.mockupError = "1"; else document.documentElement.dataset.mockupWarn = "1";
+}
+const warn = msg => notice(msg, "warn");
+const fail = msg => notice(msg, "err");
+addEventListener("error", e => fail("Script error: " + e.message + (e.lineno ? " (line " + e.lineno + ")" : "")));
+addEventListener("unhandledrejection", e => fail("Script error: " + (e.reason && e.reason.message || e.reason)));
+
+/* ---------- colour maths ---------- */
+const hex2rgb = h => [1,3,5].map(i => parseInt(h.substr(i,2),16)/255);
+const toLin = c => c <= 0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
+const lin = h => hex2rgb(h).map(toLin);
+const lum = l => 0.2126*l[0] + 0.7152*l[1] + 0.0722*l[2];
+function contrast(a, b){ const x = lum(lin(a)), y = lum(lin(b)); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
+function oklab(l){
+  const L = 0.4122214708*l[0]+0.5363325363*l[1]+0.0514459929*l[2];
+  const M = 0.2119034982*l[0]+0.6806995451*l[1]+0.1073969566*l[2];
+  const S = 0.0883024619*l[0]+0.2817188376*l[1]+0.6299787005*l[2];
+  const a = Math.cbrt(L), b = Math.cbrt(M), c = Math.cbrt(S);
+  return [0.2104542553*a+0.7936177850*b-0.0040720468*c, 1.9779984951*a-2.4285922050*b+0.4505937099*c, 0.0259040371*a+0.7827717662*b-0.8086757660*c];
+}
+/* Machado, Oliveira and Fernandes 2009, severity 1.0, applied to linear RGB (same as the SVG filters) */
+const MATS = {
+  protan:[[0.152286,1.052583,-0.204868],[0.114503,0.786281,0.099216],[-0.003882,-0.048116,1.051998]],
+  deutan:[[0.367322,0.860646,-0.227968],[0.280085,0.672501,0.047413],[-0.011820,0.042940,0.968881]],
+  tritan:[[1.255528,-0.076749,-0.178779],[-0.078411,0.930809,0.147602],[0.004733,0.691367,0.303900]]
+};
+function simLin(l, m){ if(!m) return l; return MATS[m].map(r => Math.min(1, Math.max(0, r[0]*l[0]+r[1]*l[1]+r[2]*l[2]))); }
+function dE(h1, h2, m){ const a = oklab(simLin(lin(h1),m)), b = oklab(simLin(lin(h2),m)); return 100*Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]); }
+const Lok = h => 100*oklab(lin(h))[0];
+const f1 = x => x.toFixed(1);
+function mixHex(a, b, t){ const x = hex2rgb(a), y = hex2rgb(b); return "#" + x.map((v,i) => Math.round((v*(1-t)+y[i]*t)*255).toString(16).padStart(2,"0")).join("").toUpperCase(); }
+function normHex(h){
+  if(typeof h !== "string") return null; let s = h.trim(); if(s[0] !== "#") s = "#" + s;
+  if(/^#[0-9a-f]{3}$/i.test(s)) s = "#" + [...s.slice(1)].map(c => c+c).join("");
+  return /^#[0-9a-f]{6}$/i.test(s) ? s.toUpperCase() : null;
+}
+
+/* ---------- config ---------- */
+const DEFAULTS = { title:"Palette mockup", subtitle:"", background:"#EEF1F5", card:"#FFFFFF", text:"#1B2430",
+  darkBackground:"#12161C", darkCard:"#1E2530", darkText:"#E7EBF0", inUse:"light",
+  dashboardTitle:"Regional sales overview", dashboardMeta:"Year to date, sample data" };
+function normList(arr, where){
+  if(arr == null) return null;
+  if(!Array.isArray(arr)){ warn(where + " is not an array; treated as not supplied."); return null; }
+  const out = [];
+  arr.forEach(h => { const n = normHex(h); if(n) out.push(n); else warn(where + ': "' + h + '" is not a hex colour; skipped.'); });
+  return out.length ? out : null;
+}
+function normalize(raw){
+  raw = raw && typeof raw === "object" ? raw : {};
+  const c = Object.assign({}, DEFAULTS, raw);
+  ["background","card","text","darkBackground","darkCard","darkText"].forEach(k => {
+    const n = normHex(c[k]); if(!n) warn(k + ' "' + c[k] + '" is not a hex colour; using ' + DEFAULTS[k] + "."); c[k] = n || DEFAULTS[k]; });
+  c.inUse = c.inUse === "dark" ? "dark" : "light";
+  c.palettes = (Array.isArray(raw.palettes) ? raw.palettes : []).map((p,i) => {
+    p = p || {}; const name = p.name ? String(p.name) : "Palette " + (i+1);
+    const one = (h, k) => { if(h == null) return null; const n = normHex(h); if(!n) warn(name + " " + k + ': "' + h + '" is not a hex colour; ignored.'); return n; };
+    return { name, note: p.note ? String(p.note) : "",
+      categorical: normList(p.categorical, name + " categorical"),
+      sequential: normList(p.sequential, name + " sequential"),
+      diverging: normList(p.diverging, name + " diverging"),
+      emphasis: one(p.emphasis, "emphasis"), grey: one(p.grey, "grey") };
+  });
+  if(!c.palettes.length){ warn("The config has no palettes."); c.palettes = [{ name:"No palette", note:"", categorical:null, sequential:null, diverging:null, emphasis:null, grey:null }]; }
+  c.encodes = Array.isArray(raw.encodes) ? raw.encodes : [];
+  c.customCharts = Array.isArray(raw.customCharts) ? raw.customCharts : [];
+  return c;
+}
+async function loadConfig(){
+  let inline = {};
+  try { inline = JSON.parse($("mockup-config").textContent); }
+  catch(e){ fail("The mockup-config block is not valid JSON: " + e.message); }
+  const q = new URLSearchParams(location.search).get("config");
+  if(q){
+    try {
+      const r = await fetch(new URL(q, location.href));
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      return { cfg: await r.json(), source: q };
+    } catch(e){ warn("Could not load config " + q + " (" + e.message + "); using the inline config. On file:// pages, serve the folder instead."); }
+  }
+  return { cfg: inline, source: "inline" };
+}
+
+let C = null, SOURCE = "inline";
+const state = { cand:0, picked:null, sim:"none", bg:"light" };
+const jsCharts = [];
+
+function theme(){
+  const dark = state.bg === "dark";
+  const background = dark ? C.darkBackground : C.background, card = dark ? C.darkCard : C.card, text = dark ? C.darkText : C.text;
+  return { mode: state.bg, background, card, text,
+    muted: mixHex(text, card, 0.33), grid: mixHex(text, card, dark ? 0.9 : 0.88), line: mixHex(text, card, dark ? 0.85 : 0.82),
+    context: mixHex(text, card, 0.68), chip: mixHex(background, card, 0.5) };
+}
+function applyTheme(t){
+  const s = document.documentElement.style;
+  s.setProperty("--page", t.background); s.setProperty("--card", t.card); s.setProperty("--ink", t.text);
+  s.setProperty("--muted", t.muted); s.setProperty("--grid", t.grid); s.setProperty("--line", t.line);
+  s.setProperty("--context", t.context); s.setProperty("--chip", t.chip); s.setProperty("--sel", t.text); s.setProperty("--selInk", t.card);
+}
+
+/* ---------- fixed sample data ---------- */
+function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed>>>15, 1|seed); t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14) >>> 0)/4294967296; }; }
+const R = rng(11);
+const PRODUCTS = ["Bikes","Helmets","Apparel","Parts","Tools","Service","Lights","Locks","Bags","Tyres","Pumps","Racks"];
+const MONTHS = ["J","F","M","A","M","J","J","A","S","O","N","D"];
+const MONTHS3 = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const lineAt = (R, i) => { const base = 14 + i*5.5 + R()*3, tr = (R()-0.35)*0.9; return MONTHS.map((m,k) => base + tr*k + Math.sin((k+i)/1.7)*2.2 + R()*1.5); };
+const lines = PRODUCTS.slice(0,6).map((p,i) => lineAt(R, i));
+const REGIONS = ["North","South","East","West"];
+const mixFor = (R, n) => REGIONS.map(() => { const v = Array.from({length:n}, () => 0.4 + R()); const s = v.reduce((a,b)=>a+b,0); return v.map(x => x/s); });
+const mix6 = mixFor(R, 6);
+const EREG = ["North","South","East","West","Central","Coastal"];
+const emph = EREG.map((r,i) => MONTHS.map((m,k) => 100 + (i===0 ? k*2.6 : k*(R()*0.9-0.2)) + Math.sin(k/2+i)*3 + R()*2));
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const heat = DAYS.map((d,r) => Array.from({length:16}, (_,c) => { const day = [0.62,0.7,0.74,0.78,0.9,0.42,0.24][r]; return Math.max(0, Math.min(0.999, day*(0.55 + c*0.03) + (R()-0.5)*0.18)); }));
+const MASK = ["..xxxx..",".xxxxxx.","xxxxxxxx",".xxxxxxx","...xxx.."];
+const CODES = "AB AC AD BE BF CG CH DJ DK EL EM FN FP GQ GR HS HT JU JV KW KX LY LZ MA MB NC ND PE PF QG QH RJ RK SL SM TN".split(" ");
+const tiles = []; let ci = 0;
+MASK.forEach((row,r) => [...row].forEach((ch,c) => { if(ch==="x"){ tiles.push({ r, c, code:CODES[ci++], v: (c-3.5)*4.2 - (r-2)*3 + (R()-0.5)*9 }); } }));
+const R2 = rng(23);
+for(let i=6;i<PRODUCTS.length;i++) lines.push(lineAt(R2, i));
+const KPIS = [
+  { l:"Revenue", v:"$4.82M", d:"+6.1% vs last year", s:[3,4,3.6,4.4,4.2,5,5.3,5.1,5.8,6.2] },
+  { l:"Orders", v:"18,240", d:"+3.4% vs last year", s:[5,4.6,5.2,5.1,5.6,5.4,5.9,6.1,5.8,6.3] },
+  { l:"Gross margin", v:"31.4%", d:"-0.8 pts vs last year", s:[6,6.2,5.9,5.7,5.8,5.5,5.4,5.6,5.3,5.2] },
+  { l:"Average order", v:"$264", d:"+2.6% vs last year", s:[4,4.1,4.3,4.2,4.5,4.4,4.7,4.6,4.9,5] }
+];
+
+/* ---------- svg helpers ---------- */
+const sx = (i,n,x0,x1) => n < 2 ? (x0+x1)/2 : x0 + (x1-x0)*i/(n-1);
+const path = pts => "M" + pts.map(p => p[0].toFixed(1)+","+p[1].toFixed(1)).join("L");
+function spread(ys, gap, lo, hi){
+  if(!ys.length) return [];
+  const idx = ys.map((y,i)=>[y,i]).sort((a,b)=>a[0]-b[0]);
+  for(let k=1;k<idx.length;k++) if(idx[k][0]-idx[k-1][0] < gap) idx[k][0] = idx[k-1][0] + gap;
+  const over = idx[idx.length-1][0] - hi; if(over > 0) idx.forEach(p => p[0] -= over);
+  if(idx[0][0] < lo){ const d = lo - idx[0][0]; idx.forEach(p => p[0] += d); }
+  const out = []; idx.forEach(p => out[p[1]] = p[0]); return out;
+}
+function yAxis(x0, x1, y0, y1, vmin, vmax, ticks, fmt){
+  let s = '<g class="ax">';
+  for(let t=0;t<=ticks;t++){ const v = vmin + (vmax-vmin)*t/ticks, y = y1 - (y1-y0)*t/ticks;
+    s += `<line class="gl" x1="${x0}" x2="${x1}" y1="${y}" y2="${y}"/><text x="${x0-5}" y="${y+3}" text-anchor="end">${fmt(v)}</text>`; }
+  return s + '</g>';
+}
+function xLabels(labels, x0, x1, y){
+  const n = labels.length, every = Math.max(1, Math.ceil(n/12));
+  return '<g class="ax">' + labels.map((m,k) => k % every ? "" : `<text x="${sx(k,n,x0,x1)}" y="${y}" text-anchor="middle">${esc(m)}</text>`).join("") + '</g>';
+}
+const inkOn = h => Lok(h) < 62 ? "#FFFFFF" : "#1B2430";
+function niceMax(v){ if(!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), m = v/p; return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p; }
+function niceRange(lo, hi){
+  if(!(hi > lo)) hi = lo + 1;
+  const raw = (hi - lo)/4, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw/p, step = (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p;
+  const a = Math.floor(lo/step + 1e-9)*step, b = Math.ceil(hi/step - 1e-9)*step;
+  return { lo:a, hi:b, ticks: Math.max(1, Math.round((b-a)/step)) };
+}
+function fmtN(v){ const a = Math.abs(v); if(a >= 1e6) return (v/1e6).toFixed(1).replace(/\.0$/,"") + "M"; if(a >= 1e4) return (v/1e3).toFixed(0) + "k"; if(a >= 1000) return (v/1e3).toFixed(1).replace(/\.0$/,"") + "k"; return String(Math.round(v*10)/10); }
+const trunc = (s, n) => { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n-1) + "…" : s; };
+const na = what => `<div class="na">Not supplied: this palette has no ${what} scale</div>`;
+const clampIdx = (x, n) => Math.max(0, Math.min(n-1, Math.floor(x)));
+
+/* ---------- standard sample charts ---------- */
+function chartLines(p){
+  const cat = p.categorical; if(!cat) return na("categorical");
+  const n = Math.min(cat.length, PRODUCTS.length), data = lines.slice(0, n);
+  const W=400,H=200,x0=30,x1=318,y0=8,y1=176, vmax = Math.max(50, Math.ceil(Math.max(...data.flat())/10)*10);
+  const Y = v => y1 - (y1-y0)*v/vmax;
+  let s = `<svg viewBox="0 0 ${W} ${H}">` + yAxis(x0,x1,y0,y1,0,vmax,5,v=>v.toFixed(0)) + xLabels(MONTHS,x0,x1,y1+15);
+  const ends = spread(data.map(l => Y(l[11])), 12, y0+4, y1);
+  data.forEach((l,i) => { s += `<path d="${path(l.map((v,k)=>[sx(k,12,x0,x1),Y(v)]))}" fill="none" stroke="${cat[i]}" stroke-width="2"/>`; });
+  data.forEach((l,i) => { s += `<circle cx="${x1+8}" cy="${ends[i]}" r="3.5" fill="${cat[i]}"/><text class="lbl" x="${x1+15}" y="${ends[i]+3.5}">${PRODUCTS[i]}</text>`; });
+  return s + '</svg>';
+}
+function chartBars(p){
+  const cat = p.categorical; if(!cat) return na("categorical");
+  const n = Math.min(cat.length, PRODUCTS.length), mix = n === 6 ? mix6 : mixFor(rng(100+n), n);
+  const rows = Math.ceil(n/3), top = 50 + Math.max(0, rows-2)*16;
+  const W=400,H=top+150,x0=48,x1=392;
+  let s = `<svg viewBox="0 0 ${W} ${H}">`;
+  PRODUCTS.slice(0,n).forEach((nm,i) => { const lx = 6 + (i%3)*128, ly = 10 + Math.floor(i/3)*16;
+    s += `<rect x="${lx}" y="${ly-8}" width="10" height="10" rx="2" fill="${cat[i]}"/><text class="lbl" x="${lx+15}" y="${ly+1}">${nm}</text>`; });
+  REGIONS.forEach((r,j) => { const y = top + j*36; let x = x0;
+    s += `<g class="ax"><text x="${x0-6}" y="${y+16}" text-anchor="end" style="font-size:10.5px">${r}</text></g>`;
+    mix[j].forEach((v,i) => { const w = (x1-x0)*v; s += `<rect class="sep" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="24" fill="${cat[i]}"/>`;
+      if(w > 30) s += `<text x="${(x+w/2).toFixed(1)}" y="${y+16}" text-anchor="middle" style="font-size:9.5px" fill="${inkOn(cat[i])}">${Math.round(v*100)}%</text>`; x += w; });
+  });
+  return s + '</svg>';
+}
+function chartEmph(p){
+  const col = p.emphasis || (p.categorical && p.categorical[0]); if(!col) return na("categorical or emphasis");
+  const W=400,H=200,x0=30,x1=330,y0=8,y1=176, vmin=90, vmax=135;
+  const Y = v => y1 - (y1-y0)*(v-vmin)/(vmax-vmin);
+  const ctx = p.grey ? ` style="stroke:${p.grey}"` : "";
+  let s = `<svg viewBox="0 0 ${W} ${H}">` + yAxis(x0,x1,y0,y1,vmin,vmax,5,v=>v.toFixed(0)) + xLabels(MONTHS,x0,x1,y1+15);
+  emph.forEach((l,i) => { if(i) s += `<path class="ctx"${ctx} d="${path(l.map((v,k)=>[sx(k,12,x0,x1),Y(v)]))}"/>`; });
+  s += `<path d="${path(emph[0].map((v,k)=>[sx(k,12,x0,x1),Y(v)]))}" fill="none" stroke="${col}" stroke-width="3"/>`;
+  s += `<circle cx="${x1}" cy="${Y(emph[0][11])}" r="4" fill="${col}"/><text class="lbl" style="font-weight:600" x="${x1+8}" y="${Y(emph[0][11])+4}">North</text>`;
+  const restY = Y(emph.slice(1).reduce((a,l)=>a+l[11],0)/5);
+  s += `<text class="lblm" x="${x1+8}" y="${restY+4}">Other regions</text>`;
+  return s + '</svg>';
+}
+function chartHeat(p){
+  const seq = p.sequential; if(!seq) return na("sequential");
+  const n = seq.length, W=560,H=228,x0=34,cw=31,ch=20,y0=6;
+  let s = `<svg viewBox="0 0 ${W} ${H}"><g class="ax">`;
+  DAYS.forEach((d,r) => s += `<text x="${x0-6}" y="${y0+r*ch+14}" text-anchor="end">${d}</text>`);
+  for(let c=0;c<16;c+=3) s += `<text x="${x0+c*cw+cw/2}" y="${y0+7*ch+13}" text-anchor="middle">W${c+33}</text>`;
+  s += '</g>';
+  heat.forEach((row,r) => row.forEach((v,c) => { s += `<rect class="sep" x="${x0+c*cw}" y="${y0+r*ch}" width="${cw}" height="${ch}" fill="${seq[clampIdx(v*n, n)]}"/>`; }));
+  const ly = y0+7*ch+26, lw = 308/n;
+  s += `<g class="ax"><text x="${x0}" y="${ly+10}">Fewer</text><text x="${x0+44+n*lw+6}" y="${ly+10}">More orders</text></g>`;
+  seq.forEach((c,i) => s += `<rect x="${(x0+40+i*lw).toFixed(1)}" y="${ly}" width="${(lw-2).toFixed(1)}" height="12" fill="${c}"/>`);
+  const every = n > 10 ? 2 : 1;
+  s += `<g class="ax">` + Array.from({length:n+1}, (_,i) => i % every ? "" : `<text x="${(x0+40+i*lw-1).toFixed(1)}" y="${ly+25}" text-anchor="middle">${Math.round(i*280/n)}</text>`).join("") + '</g>';
+  return s + '</svg>';
+}
+const DIVR = 16;
+function chartTiles(p){
+  const div = p.diverging; if(!div) return na("diverging");
+  const n = div.length, W=560,H=228,x0=70,tw=50,th=30,y0=4;
+  let s = `<svg viewBox="0 0 ${W} ${H}">`;
+  tiles.forEach(t => { const f = div[clampIdx((t.v+DIVR)/(2*DIVR)*n, n)];
+    s += `<rect x="${x0+t.c*tw+(t.r%2)*tw/2}" y="${y0+t.r*th}" width="${tw-3}" height="${th-3}" rx="3" fill="${f}"/>`;
+    s += `<text x="${x0+t.c*tw+(t.r%2)*tw/2+(tw-3)/2}" y="${y0+t.r*th+17}" text-anchor="middle" style="font-size:9.5px" fill="${inkOn(f)}">${t.code}</text>`; });
+  const lw = Math.min(52, 364/n), lx = x0+20, ly = y0+5*th+16;
+  div.forEach((c,i) => s += `<rect x="${(lx+i*lw).toFixed(1)}" y="${ly}" width="${(lw-2).toFixed(1)}" height="12" fill="${c}"/>`);
+  s += `<g class="ax">` + Array.from({length:n-1}, (_,k) => { const i = k+1, v = Math.round(-DIVR + 2*DIVR*i/n);
+    return `<text x="${(lx+i*lw-1).toFixed(1)}" y="${ly+25}" text-anchor="middle">${v > 0 ? "+" + v : v}%</text>`; }).join("");
+  s += `<text x="${lx}" y="${ly-5}">Down vs last year</text><text x="${(lx+n*lw-2).toFixed(1)}" y="${ly-5}" text-anchor="end">Up vs last year</text></g>`;
+  return s + '</svg>';
+}
+function spark(vals, color, W=90, H=34){
+  const mn=Math.min(...vals), mx=Math.max(...vals);
+  const pts = vals.map((v,i)=>[2+i*(W-6)/Math.max(1,vals.length-1), H-3-(H-8)*(v-mn)/((mx-mn)||1)]);
+  return `<svg viewBox="0 0 ${W} ${H}"><path d="${path(pts)}" fill="none" stroke="${color}" stroke-width="2"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="2.6" fill="${color}"/></svg>`;
+}
+
+/* ---------- measured checks ---------- */
+const pill = (k,t) => `<span class="pill ${k}">${t}</span>`;
+const ok = (b, k) => b ? pill("pass","pass") : pill(k || "warn","check");
+function metricRow(cols, card){
+  return '<div class="rowlab"><span>Contrast vs card · OKLCH L</span></div><div class="metrics">' + cols.map(h => {
+    const cr = contrast(h, card); return `<div class="${cr < 3 ? 'low' : ''}" title="${h}"><b>${f1(cr)}:1</b>L ${Lok(h).toFixed(0)}</div>`; }).join("") + '</div>';
+}
+function minPair(cols, m, adjacentOnly){
+  let best = [Infinity,0,0];
+  for(let i=0;i<cols.length;i++) for(let j=i+1;j<cols.length;j++){ if(adjacentOnly && j !== i+1) continue;
+    const d = dE(cols[i], cols[j], m); if(d < best[0]) best = [d,i,j]; }
+  return best;
+}
+function worstCvd(cols, adj){ let w = [Infinity,0,0,""]; for(const m of ["protan","deutan","tritan"]){ const b = minPair(cols, m, adj); if(b[0] < w[0]) w = [...b, m]; } return w; }
+function checksCat(p, card){
+  const cat = p.categorical; if(!cat) return "";
+  const low = cat.filter(h => contrast(h,card) < 3);
+  let s = metricRow(cat, card) + '<ul class="sum">' +
+    `<li>${ok(!low.length)}<span>${cat.length-low.length} of ${cat.length} at 3:1 or more against the card${low.length ? ' (' + low.join(', ') + (low.length > 1 ? ' need' : ' needs') + ' an outline or label)' : ''}</span></li>`;
+  if(cat.length > 1){
+    const mp = minPair(cat, null, false), wc = worstCvd(cat, false);
+    const Ls = cat.map(Lok).sort((a,b)=>a-b); let gL = Infinity; for(let i=1;i<Ls.length;i++) gL = Math.min(gL, Ls[i]-Ls[i-1]);
+    s += `<li>${ok(mp[0] >= 10)}<span>Min pair distance ΔE ${f1(mp[0])} (colours ${mp[1]+1} and ${mp[2]+1}); target 10 or more</span></li>` +
+      `<li>${ok(wc[0] >= 6)}<span>Worst under CVD: ΔE ${f1(wc[0])} (${wc[3]}, colours ${wc[1]+1} and ${wc[2]+1})</span></li>` +
+      `<li>${gL >= 5 ? pill('pass','pass') : pill('info','note')}<span>Greyscale: closest lightness gap ${f1(gL)} L</span></li>`;
+  }
+  if(p.emphasis){
+    const ce = contrast(p.emphasis, card);
+    s += `<li>${ok(ce >= 3)}<span>Emphasis ${p.emphasis} vs card ${f1(ce)}:1${p.grey ? '; vs grey ' + p.grey + ' ΔE ' + f1(dE(p.emphasis, p.grey)) : ''}</span></li>`;
+  }
+  return s + '</ul>';
+}
+function checksSeq(p, card){
+  const seq = p.sequential; if(!seq) return "";
+  if(seq.length < 2) return metricRow(seq, card);
+  const L = seq.map(Lok), steps = L.slice(1).map((v,i)=>Math.abs(v-L[i]));
+  const mono = L.every((v,i)=> i===0 || v < L[i-1]) || L.every((v,i)=> i===0 || v > L[i-1]);
+  const mn = Math.min(...steps), mx = Math.max(...steps), even = mn > 0 && mx/mn <= 1.6, mp = minPair(seq, null, true), wc = worstCvd(seq, true);
+  const lightest = seq[L.indexOf(Math.max(...L))], first = contrast(lightest, card);
+  return metricRow(seq, card) + '<ul class="sum">' +
+    `<li>${ok(mono)}<span>Lightness ${mono ? 'changes in one direction' : 'turns back between steps'}</span></li>` +
+    `<li>${ok(even)}<span>Lightness steps ${f1(mn)} to ${f1(mx)} L (${even ? 'even' : 'uneven'}, ratio ${mn > 0 ? f1(mx/mn) : 'n/a'})</span></li>` +
+    `<li>${ok(mp[0] >= 5)}<span>Min neighbour distance ΔE ${f1(mp[0])} (steps ${mp[1]+1} and ${mp[2]+1})</span></li>` +
+    `<li>${ok(wc[0] >= 4)}<span>Worst neighbours under CVD: ΔE ${f1(wc[0])} (${wc[3]}, steps ${wc[1]+1} and ${wc[2]+1})</span></li>` +
+    `<li>${pill('info','note')}<span>Lightest step vs card ${f1(first)}:1${first < 1.5 ? '; cells need a separator line' : ''}</span></li></ul>`;
+}
+function checksDiv(p, card){
+  const div = p.diverging; if(!div) return "";
+  const n = div.length; if(n < 3) return metricRow(div, card);
+  const L = div.map(Lok); let asym = 0; for(let i=0;i<Math.floor(n/2);i++) asym = Math.max(asym, Math.abs(L[i]-L[n-1-i]));
+  const mids = n % 2 ? [(n-1)/2] : [n/2-1, n/2];
+  const mp = minPair(div, null, true), wc = worstCvd(div, true), mid = Math.min(...mids.map(i => contrast(div[i], card)));
+  return metricRow(div, card) + '<ul class="sum">' +
+    `<li>${ok(asym <= 5)}<span>Mirrored steps differ by up to ${f1(asym)} L (balanced at 5 or less)</span></li>` +
+    `<li>${ok(mp[0] >= 5)}<span>Min neighbour distance ΔE ${f1(mp[0])} (steps ${mp[1]+1} and ${mp[2]+1})</span></li>` +
+    `<li>${ok(wc[0] >= 4)}<span>Worst neighbours under CVD: ΔE ${f1(wc[0])} (${wc[3]}, steps ${wc[1]+1} and ${wc[2]+1})</span></li>` +
+    `<li>${pill('info','note')}<span>${n % 2 ? 'Midpoint' : 'Centre pair'} vs card ${f1(mid)}:1${mid < 1.3 ? '; it reads as no data, so mark missing values apart' : ''}</span></li></ul>`;
+}
+
+/* ---------- your charts: built-in kinds ---------- */
+function scaleArr(p, sc){ return sc === "sequential" ? p.sequential : sc === "diverging" ? p.diverging : p.categorical; }
+function makeCtx(p, sc, t){
+  const arr = scaleArr(p, sc);
+  const strong = arr.reduce((m,h) => contrast(h, t.card) > contrast(m, t.card) ? h : m, arr[0]);
+  let seqUse = arr;   /* spreading a ramp over a few series: drop the end nearest the card */
+  if(sc === "sequential" && arr.length > 4) seqUse = contrast(arr[0], t.card) < contrast(arr[arr.length-1], t.card) ? arr.slice(1) : arr.slice(0, -1);
+  return { p, sc, t, arr, strong, grey: p.grey || t.context,
+    colors(n){
+      if(sc === "categorical") return Array.from({length:n}, (_,i) => arr[i % arr.length]);
+      const a = sc === "sequential" ? seqUse : arr;
+      if(n === 1) return [strong];
+      return Array.from({length:n}, (_,i) => a[Math.round(i*(a.length-1)/(n-1))]);
+    },
+    value(v, lo, hi){
+      if(sc === "categorical") return p.emphasis || arr[0];
+      if(sc === "diverging"){ const m = Math.max(Math.abs(lo), Math.abs(hi)) || 1; return arr[clampIdx((v+m)/(2*m)*arr.length, arr.length)]; }
+      return arr[clampIdx((v-lo)/((hi-lo)||1)*arr.length, arr.length)];
+    }
+  };
+}
+function legendCat(names, cols, y, colW, perRow){
+  return names.map((nm,i) => { const lx = 6 + (i%perRow)*colW, ly = y + Math.floor(i/perRow)*16;
+    return `<rect x="${lx}" y="${ly-8}" width="10" height="10" rx="2" fill="${cols[i]}"/><text class="lbl" x="${lx+15}" y="${ly+1}">${esc(trunc(nm, Math.floor(colW/6.5)))}</text>`; }).join("");
+}
+function legendSteps(arr, x, y, w, loLab, hiLab){
+  const sw = w/arr.length;
+  return arr.map((c,i) => `<rect x="${(x+i*sw).toFixed(1)}" y="${y}" width="${(sw-1.5).toFixed(1)}" height="9" fill="${c}"/>`).join("") +
+    `<g class="ax"><text x="${x-4}" y="${y+8}" text-anchor="end">${esc(loLab)}</text><text x="${x+w+4}" y="${y+8}">${esc(hiLab)}</text></g>`;
+}
+const LIKERT = ["Strongly disagree","Disagree","Neutral","Agree","Strongly agree"];
+const BANDS = ["Under 1 day","1 to 3 days","4 to 7 days","8 to 14 days","Over 14 days"];
+const AGES = ["Under 25","25 to 34","35 to 44","45 to 54","55 and over"];
+const YEARS = ["2023","2024","2025","2026"];
+const CASES = ["Low case","Below plan","Above plan","High case"];
+const seriesNames = (sc, n, cat, ord, div) => (sc === "categorical" ? cat : sc === "sequential" ? ord : div).slice(0, n);
+
+const KINDS = {
+  "bar": {
+    sample(sc, p, R){ return EREG.map(l => ({ label:l, value: sc === "diverging" ? Math.round((R()-0.45)*30) : Math.round(20 + R()*80) })); },
+    draw(d, c){
+      const W=c.W,H=200,x0=34,x1=W-8,y0=14,y1=172, vals = d.map(r => +r.value || 0);
+      const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), nr = niceRange(lo, hi), loN = nr.lo, hiN = nr.hi;
+      const Y = v => y1 - (y1-y0)*(v-loN)/((hiN-loN)||1);
+      let s = `<svg viewBox="0 0 ${W} ${H}">` + yAxis(x0,x1,y0,y1,loN,hiN,nr.ticks,fmtN);
+      const n = d.length, slot = (x1-x0)/n, bw = Math.min(44, slot*0.7);
+      const cols = c.sc === "categorical" ? c.colors(n) : vals.map(v => c.value(v, c.sc === "diverging" ? lo : Math.min(...vals), Math.max(...vals)));
+      d.forEach((r,i) => { const v = vals[i], x = x0 + slot*i + (slot-bw)/2, ya = Y(Math.max(v,0)), yb = Y(Math.min(v,0));
+        s += `<rect x="${x.toFixed(1)}" y="${ya.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.5,yb-ya).toFixed(1)}" fill="${cols[i]}"/>`;
+        s += `<text class="lbl" x="${(x+bw/2).toFixed(1)}" y="${(ya-3).toFixed(1)}" text-anchor="middle" style="font-size:9.5px">${fmtN(v)}</text>`;
+        s += `<g class="ax"><text x="${(x+bw/2).toFixed(1)}" y="${y1+15}" text-anchor="middle">${esc(trunc(r.label, Math.max(4, Math.floor(slot/6))))}</text></g>`; });
+      if(loN < 0) s += `<line x1="${x0}" x2="${x1}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/>`;
+      return s + '</svg>';
+    }
+  },
+  "stacked-bar": {
+    sample(sc, p, R){ const names = seriesNames(sc, Math.min(5, sc === "categorical" ? p.categorical.length : 5), PRODUCTS, BANDS, LIKERT);
+      return { categories: REGIONS, series: names.map(nm => ({ name:nm, values: REGIONS.map(() => Math.round(5 + R()*30)) })) }; },
+    draw(d, c){
+      const cats = d.categories || [], ser = d.series || [], ns = ser.length, cols = c.colors(ns);
+      const perRow = 3, rows = Math.ceil(ns/perRow), top = 10 + rows*16 + 6, bh = 24, gap = 12, x0 = 64, x1 = c.W - 8;
+      const W = c.W, H = top + cats.length*(bh+gap);
+      const totals = cats.map((_,j) => ser.reduce((a,s) => a + Math.max(0, +s.values[j] || 0), 0)), mx = Math.max(...totals) || 1;
+      let s = `<svg viewBox="0 0 ${W} ${H}">` + legendCat(ser.map(x => x.name), cols, 10, (W-12)/perRow, perRow);
+      cats.forEach((cat,j) => { const y = top + j*(bh+gap); let x = x0;
+        s += `<g class="ax"><text x="${x0-6}" y="${y+16}" text-anchor="end" style="font-size:10.5px">${esc(trunc(cat, 10))}</text></g>`;
+        ser.forEach((sr,i) => { const v = Math.max(0, +sr.values[j] || 0), w = (x1-x0)*v/mx;
+          s += `<rect class="sep" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${bh}" fill="${cols[i]}"/>`;
+          if(w > 26) s += `<text x="${(x+w/2).toFixed(1)}" y="${y+16}" text-anchor="middle" style="font-size:9.5px" fill="${inkOn(cols[i])}">${fmtN(v)}</text>`; x += w; }); });
+      return s + '</svg>';
+    }
+  },
+  "line": {
+    sample(sc, p, R){ const n = sc === "categorical" ? Math.min(4, p.categorical.length) : 4, names = seriesNames(sc, n, PRODUCTS, YEARS, CASES);
+      return { x: MONTHS3, series: names.map((nm,i) => ({ name:nm, values: MONTHS3.map((m,k) => Math.round(20 + i*9 + k*(0.6+R()*0.8) + Math.sin(k/1.8+i)*3 + R()*3)) })) }; },
+    draw(d, c){
+      const xs = d.x || [], ser = d.series || [], cols = c.colors(ser.length);
+      const all = ser.flatMap(s => s.values.map(Number)), nr = niceRange(Math.min(0, ...all), Math.max(...all)), lo = nr.lo, hi = nr.hi;
+      const W=c.W,H=200,x0=34,x1=W-82,y0=8,y1=176, Y = v => y1 - (y1-y0)*(v-lo)/((hi-lo)||1), nx = xs.length;
+      let s = `<svg viewBox="0 0 ${W} ${H}">` + yAxis(x0,x1,y0,y1,lo,hi,nr.ticks,fmtN) + xLabels(xs.map(v => String(v).slice(0,3)), x0, x1, y1+15);
+      ser.forEach((sr,i) => { s += `<path d="${path(sr.values.map((v,k) => [sx(k,nx,x0,x1), Y(+v)]))}" fill="none" stroke="${cols[i]}" stroke-width="2"/>`; });
+      const ends = spread(ser.map(sr => Y(+sr.values[sr.values.length-1])), 12, y0+4, y1);
+      ser.forEach((sr,i) => { s += `<circle cx="${x1+8}" cy="${ends[i]}" r="3.5" fill="${cols[i]}"/><text class="lbl" x="${x1+15}" y="${ends[i]+3.5}">${esc(trunc(sr.name, 11))}</text>`; });
+      return s + '</svg>';
+    }
+  },
+  "area": {
+    sample(sc, p, R){ return KINDS.line.sample(sc, p, R); },
+    draw(d, c){
+      const xs = d.x || [], ser = d.series || [], cols = c.colors(ser.length), nx = xs.length;
+      const cum = []; ser.forEach((sr,i) => cum.push(sr.values.map((v,k) => Math.max(0, +v || 0) + (i ? cum[i-1][k] : 0))));
+      const nr = niceRange(0, Math.max(...cum[cum.length-1])), hi = nr.hi;
+      const W=c.W,H=200,x0=34,x1=W-82,y0=8,y1=176, Y = v => y1 - (y1-y0)*v/hi;
+      let s = `<svg viewBox="0 0 ${W} ${H}">` + yAxis(x0,x1,y0,y1,0,hi,nr.ticks,fmtN) + xLabels(xs.map(v => String(v).slice(0,3)), x0, x1, y1+15);
+      for(let i = ser.length-1; i >= 0; i--){
+        const topP = cum[i].map((v,k) => [sx(k,nx,x0,x1), Y(v)]), base = (i ? cum[i-1] : cum[i].map(() => 0)).map((v,k) => [sx(k,nx,x0,x1), Y(v)]).reverse();
+        s += `<path class="sep" d="${path(topP.concat(base))}Z" fill="${cols[i]}"/>`;
+      }
+      const mids = spread(cum.map((cv,i) => Y((cv[nx-1] + (i ? cum[i-1][nx-1] : 0))/2)), 12, y0+4, y1);
+      ser.forEach((sr,i) => { s += `<rect x="${x1+5}" y="${mids[i]-5}" width="9" height="9" rx="2" fill="${cols[i]}"/><text class="lbl" x="${x1+18}" y="${mids[i]+3.5}">${esc(trunc(sr.name, 11))}</text>`; });
+      return s + '</svg>';
+    }
+  },
+  "scatter": {
+    sample(sc, p, R){ const n = sc === "categorical" ? Math.min(4, p.categorical.length) : 4, out = [];
+      for(let g=0; g<n; g++) for(let k=0;k<15;k++){ const x = 10 + R()*80, y = 15 + x*0.6 + g*6 + (R()-0.5)*30;
+        out.push({ x: Math.round(x), y: Math.round(y), group: EREG[g], value: sc === "diverging" ? Math.round(y - 50) : Math.round(y) }); }
+      return out; },
+    draw(d, c){
+      const xs = d.map(r => +r.x), ys = d.map(r => +r.y), W=c.W,H=200,x0=34,x1=W-8,y0=26,y1=176;
+      const xr = niceRange(Math.min(0, ...xs), Math.max(...xs)), yr = niceRange(Math.min(0, ...ys), Math.max(...ys)), xlo = xr.lo, xhi = xr.hi, ylo = yr.lo, yhi = yr.hi;
+      const X = v => x0 + (x1-x0)*(v-xlo)/((xhi-xlo)||1), Y = v => y1 - (y1-y0)*(v-ylo)/((yhi-ylo)||1);
+      let s = `<svg viewBox="0 0 ${W} ${H}">` + yAxis(x0,x1,y0,y1,ylo,yhi,yr.ticks,fmtN) + '<g class="ax">' +
+        [0,1,2,3,4].map(t => `<text x="${X(xlo + (xhi-xlo)*t/4).toFixed(1)}" y="${y1+14}" text-anchor="${t === 4 ? "end" : "middle"}">${fmtN(xlo + (xhi-xlo)*t/4)}</text>`).join("") + '</g>';
+      let colOf;
+      if(c.sc === "categorical"){
+        const groups = [...new Set(d.map(r => r.group == null ? "Series" : String(r.group)))], cols = c.colors(groups.length);
+        colOf = r => cols[groups.indexOf(r.group == null ? "Series" : String(r.group))];
+        s += legendCat(groups, cols, 12, 96, 4);
+      } else {
+        const vals = d.map(r => r.value == null ? +r.y : +r.value), lo = Math.min(...vals), hi = Math.max(...vals);
+        colOf = (r) => c.value(r.value == null ? +r.y : +r.value, lo, hi);
+        s += legendSteps(c.arr, 60, 4, 200, fmtN(c.sc === "diverging" ? -Math.max(Math.abs(lo),Math.abs(hi)) : lo), fmtN(c.sc === "diverging" ? Math.max(Math.abs(lo),Math.abs(hi)) : hi));
+      }
+      d.forEach(r => { s += `<circle cx="${X(+r.x).toFixed(1)}" cy="${Y(+r.y).toFixed(1)}" r="4" fill="${colOf(r)}" fill-opacity="0.88" stroke="var(--card)" stroke-width="0.8"/>`; });
+      return s + '</svg>';
+    }
+  },
+  "donut": {
+    sample(sc, p, R){ const n = sc === "categorical" ? Math.min(5, p.categorical.length) : 5;
+      return seriesNames(sc, n, PRODUCTS, AGES, LIKERT).map(l => ({ label:l, value: Math.round(10 + R()*40) })); },
+    draw(d, c){
+      const W=c.W,H=200,cx=100,cy=100,ro=84,ri=52, vals = d.map(r => Math.max(0, +r.value || 0)), tot = vals.reduce((a,b)=>a+b,0) || 1, cols = c.colors(d.length);
+      const pt = (a, r) => [cx + r*Math.sin(a), cy - r*Math.cos(a)];
+      const arc = (a0, a1) => { if(a1 - a0 >= 2*Math.PI - 1e-6) a1 = a0 + 2*Math.PI - 1e-4; const lg = a1 - a0 > Math.PI ? 1 : 0, p0 = pt(a0,ro), p1 = pt(a1,ro), q1 = pt(a1,ri), q0 = pt(a0,ri);
+        return `M${p0[0].toFixed(2)},${p0[1].toFixed(2)}A${ro},${ro} 0 ${lg} 1 ${p1[0].toFixed(2)},${p1[1].toFixed(2)}L${q1[0].toFixed(2)},${q1[1].toFixed(2)}A${ri},${ri} 0 ${lg} 0 ${q0[0].toFixed(2)},${q0[1].toFixed(2)}Z`; };
+      let s = `<svg viewBox="0 0 ${W} ${H}">`, a = 0;
+      vals.forEach((v,i) => { const b = a + 2*Math.PI*v/tot; s += `<path class="sep" d="${arc(a,b)}" fill="${cols[i]}"/>`; a = b; });
+      s += `<text class="lbl" x="${cx}" y="${cy+5}" text-anchor="middle" style="font-size:15px;font-weight:600">${fmtN(tot)}</text>`;
+      const rowH = Math.min(22, 180/Math.max(1, d.length)), ly0 = cy - rowH*(d.length-1)/2;
+      d.forEach((r,i) => { const y = ly0 + i*rowH;
+        s += `<rect x="212" y="${(y-6).toFixed(1)}" width="10" height="10" rx="2" fill="${cols[i]}"/><text class="lbl" x="228" y="${(y+3).toFixed(1)}">${esc(trunc(r.label, 20))}</text><text class="lblm" x="${W-8}" y="${(y+3).toFixed(1)}" text-anchor="end">${Math.round(100*vals[i]/tot)}%</text>`; });
+      return s + '</svg>';
+    }
+  },
+  "table-heat": {
+    sample(sc, p, R){ const cols = MONTHS3.slice(0, 6);
+      return { columns: cols, rows: EREG.map(l => ({ label:l, values: cols.map(() => sc === "diverging" ? Math.round((R()-0.5)*30) : Math.round(10 + R()*90)) })) }; },
+    draw(d, c){
+      const cols = d.columns || [], rows = d.rows || [], W = c.W, lw = 78, cw = (W - lw - 2)/Math.max(1, cols.length), rh = 22, hy = 16, H = hy + rows.length*rh + 4;
+      const all = rows.flatMap(r => r.values.map(Number)), lo = Math.min(...all), hi = Math.max(...all);
+      let s = `<svg viewBox="0 0 ${W} ${H}"><g class="ax">` + cols.map((h,j) => `<text x="${(lw + j*cw + cw/2).toFixed(1)}" y="11" text-anchor="middle">${esc(trunc(h, Math.floor(cw/6)))}</text>`).join("") + '</g>';
+      const catCols = c.sc === "categorical" ? c.colors(cols.length) : null;
+      const colMax = cols.map((_,j) => Math.max(...rows.map(r => Math.abs(+r.values[j] || 0))) || 1);
+      rows.forEach((r,i) => { const y = hy + i*rh;
+        s += `<text class="lbl" x="4" y="${y+rh/2+4}">${esc(trunc(r.label, 12))}</text><line class="gl" x1="0" x2="${W}" y1="${y+rh}" y2="${y+rh}"/>`;
+        r.values.forEach((v,j) => { v = +v; const x = lw + j*cw;
+          if(catCols){ const bw = (cw*0.55)*Math.abs(v)/colMax[j];
+            s += `<rect x="${(x+3).toFixed(1)}" y="${y+5}" width="${bw.toFixed(1)}" height="${rh-10}" rx="1.5" fill="${catCols[j]}"/><text class="lbl" x="${(x+cw-4).toFixed(1)}" y="${y+rh/2+4}" text-anchor="end" style="font-size:10px">${fmtN(v)}</text>`; }
+          else { const f = c.value(v, lo, hi);
+            s += `<rect class="sep" x="${x.toFixed(1)}" y="${y}" width="${cw.toFixed(1)}" height="${rh}" fill="${f}"/><text x="${(x+cw/2).toFixed(1)}" y="${y+rh/2+4}" text-anchor="middle" style="font-size:10px" fill="${inkOn(f)}">${fmtN(v)}</text>`; } }); });
+      return s + '</svg>';
+    }
+  },
+  "kpi-sparkline": {
+    sample(sc, p, R){ return KPIS.slice(0,3).map(k => ({ label:k.l, value:k.v, delta:k.d, values:k.s })); },
+    draw(d, c){
+      const n = Math.min(d.length, 4), W = c.W, H = 110, gap = 8, tw = (W - gap*(n-1))/n, cols = c.colors(n);
+      let s = `<svg viewBox="0 0 ${W} ${H}">`;
+      d.slice(0, n).forEach((k,i) => { const x = i*(tw+gap), vals = (k.values || []).map(Number);
+        let col = cols[i];
+        if(c.sc === "categorical" && c.p.emphasis && n === 1) col = c.p.emphasis;
+        if(c.sc === "sequential") col = c.strong;
+        if(c.sc === "diverging"){ let dv = parseFloat(String(k.delta == null ? "" : k.delta).replace(/[^0-9.+-]/g, "")); if(isNaN(dv)) dv = vals.length > 1 ? vals[vals.length-1] - vals[0] : 0; col = dv < 0 ? c.arr[0] : c.arr[c.arr.length-1]; }
+        s += `<rect x="${x+0.5}" y="0.5" width="${tw-1}" height="${H-1}" rx="6" fill="none" stroke="var(--line)"/>`;
+        s += `<text class="lblm" x="${x+10}" y="18">${esc(trunc(k.label, Math.floor(tw/6.5)))}</text><text class="lbl" x="${x+10}" y="42" style="font-size:19px;font-weight:600">${esc(k.value)}</text>`;
+        if(k.delta != null) s += `<text class="lblm" x="${x+10}" y="58" style="font-size:10px">${esc(trunc(k.delta, Math.floor(tw/5.5)))}</text>`;
+        if(vals.length > 1){ const mn = Math.min(...vals), mx = Math.max(...vals), pts = vals.map((v,j) => [x + 10 + j*(tw-24)/(vals.length-1), 100 - 30*(v-mn)/((mx-mn)||1)]);
+          s += `<path d="${path(pts)}" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${pts[pts.length-1][0].toFixed(1)}" cy="${pts[pts.length-1][1].toFixed(1)}" r="2.8" fill="${col}"/>`; } });
+      return s + '</svg>';
+    }
+  },
+  "waterfall": {
+    sample(){ return [{label:"Last year",value:120,total:true},{label:"New",value:34},{label:"Upsell",value:18},{label:"Churn",value:-26},{label:"Discounts",value:-12},{label:"Price",value:9},{label:"This year",total:true}]; },
+    draw(d, c){
+      const a = c.arr, up = c.sc === "categorical" ? a[0] : c.sc === "diverging" ? a[a.length-1] : c.strong;
+      const down = c.sc === "categorical" ? a[1 % a.length] : c.sc === "diverging" ? a[0] : a[Math.floor((a.length-1)/2)];
+      let run = 0; const bars = d.map(r => { if(r.total){ const v = r.value != null && !isNaN(+r.value) ? +r.value : run; run = v; return { a:0, b:v, kind:"total", v, label:r.label }; }
+        const v = +r.value || 0, b0 = run; run += v; return { a:b0, b:run, kind: v < 0 ? "down" : "up", v, label:r.label }; });
+      const levels = bars.flatMap(b => [b.a, b.b]), nr = niceRange(Math.min(0, ...levels), Math.max(...levels)), lo = nr.lo, hi = nr.hi;
+      const W=c.W,H=200,x0=34,x1=W-8,y0=26,y1=172, Y = v => y1 - (y1-y0)*(v-lo)/((hi-lo)||1), n = bars.length, slot = (x1-x0)/n, bw = Math.min(40, slot*0.68);
+      let s = `<svg viewBox="0 0 ${W} ${H}">` + yAxis(x0,x1,y0,y1,lo,hi,nr.ticks,fmtN) +
+        legendCat(["Increase","Decrease","Total"], [up, down, c.grey], 10, 90, 3);
+      bars.forEach((b,i) => { const x = x0 + slot*i + (slot-bw)/2, ya = Y(Math.max(b.a,b.b)), yb = Y(Math.min(b.a,b.b)), f = b.kind === "total" ? c.grey : b.kind === "down" ? down : up;
+        s += `<rect x="${x.toFixed(1)}" y="${ya.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.5, yb-ya).toFixed(1)}" fill="${f}"/>`;
+        s += `<text class="lbl" x="${(x+bw/2).toFixed(1)}" y="${(ya-3).toFixed(1)}" text-anchor="middle" style="font-size:9.5px">${b.kind === "total" ? fmtN(b.v) : (b.v > 0 ? "+" : "") + fmtN(b.v)}</text>`;
+        if(i < n-1) s += `<line x1="${(x+bw).toFixed(1)}" x2="${(x+slot).toFixed(1)}" y1="${Y(b.b).toFixed(1)}" y2="${Y(b.b).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="2 2"/>`;
+        s += `<g class="ax"><text x="${(x+bw/2).toFixed(1)}" y="${y1+15}" text-anchor="middle">${esc(trunc(b.label, Math.max(4, Math.floor(slot/6))))}</text></g>`; });
+      return s + '</svg>';
+    }
+  }
+};
+
+function paletteOut(p){ return { name:p.name, note:p.note || null, categorical:p.categorical, sequential:p.sequential, diverging:p.diverging, emphasis:p.emphasis, grey:p.grey }; }
+function customCard(title, kindLabel, scale, caption, span){
+  const card = document.createElement("div");
+  card.className = "card sim s" + ([2,3,6].includes(+span) ? +span : 2);
+  card.innerHTML = `<h3>${esc(title || "Untitled chart")} <span class="type">${esc(kindLabel)}</span></h3><div class="cap">${esc(caption || "")}</div><div class="cbody"></div>`;
+  return card;
+}
+function renderCustom(p, t){
+  const host = $("yourCharts"); host.innerHTML = "";
+  const total = C.customCharts.length + jsCharts.length;
+  $("yours").hidden = total === 0;
+  C.customCharts.forEach((cc, i) => {
+    cc = cc || {};
+    const sc = ["categorical","sequential","diverging"].includes(cc.scale) ? cc.scale : "categorical";
+    const card = customCard(cc.title, sc + " · " + (cc.kind || "?"), sc, cc.caption, cc.span), body = card.querySelector(".cbody");
+    host.appendChild(card);
+    const kind = KINDS[cc.kind];
+    if(!kind){ body.innerHTML = `<div class="cerr">Unknown kind "${esc(cc.kind)}". Built-in kinds: ${Object.keys(KINDS).join(", ")}.</div>`; fail('Chart "' + (cc.title || i+1) + '": unknown kind ' + cc.kind); return; }
+    if(!scaleArr(p, sc)){ body.innerHTML = na(sc); return; }
+    try {
+      const data = cc.data != null ? cc.data : kind.sample(sc, p, rng(1000 + i*17));
+      const ctx = makeCtx(p, sc, t); ctx.W = ({3:600, 6:1200})[+cc.span] || 400;
+      body.innerHTML = kind.draw(data, ctx);
+    } catch(e){ body.innerHTML = `<div class="cerr">Could not draw this chart: ${esc(e.message)}</div>`; fail('Chart "' + (cc.title || i+1) + '": ' + e.message); }
+  });
+  jsCharts.forEach(def => {
+    const sc = def.scale || null;
+    const card = customCard(def.title, (sc ? sc + " · " : "") + "custom", sc, def.caption, def.span), body = card.querySelector(".cbody");
+    host.appendChild(card);
+    if(sc && !scaleArr(p, sc)){ body.innerHTML = na(sc); return; }
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 400 200"); body.appendChild(svg);
+    try { def.render(svg, JSON.parse(JSON.stringify(paletteOut(p))), Object.assign({}, t)); }
+    catch(e){ body.innerHTML = `<div class="cerr">Could not draw this chart: ${esc(e.message)}</div>`; fail('Chart "' + (def.title || "custom") + '": ' + e.message); }
+  });
+}
+window.addMockupChart = function(def){
+  if(!def || typeof def.render !== "function"){ fail("addMockupChart needs { title, scale?, render(svg, palette, theme) }."); return; }
+  jsCharts.push(def);
+  if(C) render();
+};
+
+/* ---------- pick panel ---------- */
+function pickTexts(p){
+  const clean = {}; Object.entries(paletteOut(p)).forEach(([k,v]) => { if(v != null) clean[k] = v; });
+  const th = { name: p.name, dataColors: p.categorical || p.sequential || p.diverging || [] };
+  const div = p.diverging, notes = [];
+  if(div && div.length > 2){ th.minimum = div[0]; th.center = div[Math.floor(div.length/2)]; th.maximum = div[div.length-1]; }
+  if(p.emphasis || p.grey){
+    const good = div ? div[div.length-1] : p.emphasis, bad = div ? div[0] : null, neutral = p.grey || (div ? div[Math.floor(div.length/2)] : null);
+    if(good) th.good = good; if(neutral) th.neutral = neutral; if(bad) th.bad = bad;
+    if(p.emphasis && div) notes.push("Emphasis " + p.emphasis + " has no theme key here: set it on the highlighted series.");
+    if(p.emphasis && !div) notes.push("good is the emphasis colour; bad is left out (no diverging scale).");
+  }
+  const css = [":root {"];
+  [["cat", p.categorical], ["seq", p.sequential], ["div", p.diverging]].forEach(([k, arr]) => { if(arr) arr.forEach((h,i) => css.push(`  --${k}-${i+1}: ${h};`)); });
+  if(p.emphasis) css.push(`  --emphasis: ${p.emphasis};`); if(p.grey) css.push(`  --grey: ${p.grey};`);
+  css.push("}");
+  return { json: JSON.stringify(clean, null, 2), theme: JSON.stringify(th, null, 2), css: css.join("\n"), notes };
+}
+function renderPick(){
+  const pp = $("pickpanel");
+  if(state.picked == null){ pp.hidden = true; pp.innerHTML = ""; return; }
+  const p = C.palettes[state.picked], tx = pickTexts(p);
+  pp.hidden = false;
+  pp.innerHTML = `<div class="ph"><h2>Picked: ${esc(p.name)}</h2><button type="button" id="pickClose">Close</button></div><div class="codes">` +
+    `<div><h3>Palette JSON <button type="button" data-copy="cJson">Copy</button></h3><pre id="cJson">${esc(tx.json)}</pre></div>` +
+    `<div><h3>Power BI theme <button type="button" data-copy="cTheme">Copy</button></h3><pre id="cTheme">${esc(tx.theme)}</pre>${tx.notes.map(n => `<div class="hint">${esc(n)}</div>`).join("")}</div>` +
+    `<div><h3>CSS custom properties <button type="button" data-copy="cCss">Copy</button></h3><pre id="cCss">${esc(tx.css)}</pre></div></div>`;
+}
+async function copyFrom(pre, btn){
+  const txt = pre.textContent;
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied"; }
+  catch(e){
+    const r = document.createRange(); r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    let done = false; try { done = document.execCommand("copy"); } catch(_){}
+    btn.textContent = done ? "Copied" : "Selected: press Ctrl+C";
+  }
+  setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+}
+
+/* ---------- render ---------- */
+function strip(el, cols, what){
+  el.classList.toggle("empty", !cols);
+  el.innerHTML = cols ? cols.map(h => `<div style="background:${h}" title="${h}"></div>`).join("") : na(what);
+}
+function swatchesOf(p){ return p.categorical || p.sequential || p.diverging || []; }
+function renderTabs(){
+  $("tabs").innerHTML = C.palettes.map((c,i) =>
+    `<button class="tab" role="tab" aria-selected="${i===state.cand}" data-i="${i}"><span class="mini">${swatchesOf(c).map(h=>`<i style="background:${h}"></i>`).join("")}</span>${esc(c.name)}${state.picked===i ? ' <span class="badge">picked</span>' : ''}</button>`).join("") +
+    `<button class="pick" id="pick">${state.picked===state.cand ? 'Unpick' : 'Pick ' + esc(C.palettes[state.cand].name)}</button>`;
+}
+function render(){
+  const p = C.palettes[state.cand], t = theme(), card = t.card;
+  document.documentElement.dataset.sim = state.sim;
+  document.documentElement.dataset.bg = state.bg;
+  applyTheme(t);
+  renderTabs(); renderPick();
+  $("pnote").innerHTML = `<b>${esc(p.name)}</b>${p.note ? " · " + esc(p.note) : ""}`;
+  strip($("sCat"), p.categorical, "categorical"); strip($("sSeq"), p.sequential, "sequential"); strip($("sDiv"), p.diverging, "diverging");
+  $("hCat").textContent = p.categorical ? p.categorical.length + " hues" : "";
+  $("hSeq").textContent = p.sequential ? p.sequential.length + " steps" : "";
+  $("hDiv").textContent = p.diverging ? p.diverging.length + " steps" + (p.diverging.length % 2 ? ", neutral midpoint" : "") : "";
+  $("cCat").innerHTML = checksCat(p, card);
+  $("cSeq").innerHTML = checksSeq(p, card);
+  $("cDiv").innerHTML = checksDiv(p, card);
+  const kcol = p.emphasis || (p.categorical && p.categorical[0]) || (p.sequential && p.sequential[p.sequential.length-1]) || (p.diverging && p.diverging[p.diverging.length-1]) || t.text;
+  $("kpis").innerHTML = KPIS.map(k => `<div class="kpi sim"><div><div class="l">${k.l}</div><div class="v">${k.v}</div><div class="d">${k.d}</div></div>${spark(k.s, kcol)}</div>`).join("");
+  $("chLines").innerHTML = chartLines(p);
+  $("chBars").innerHTML = chartBars(p);
+  $("chEmph").innerHTML = chartEmph(p);
+  $("chHeat").innerHTML = chartHeat(p);
+  $("capHeat").textContent = "Orders per day, binned into " + (p.sequential ? p.sequential.length : 7) + " classes";
+  $("chTiles").innerHTML = chartTiles(p);
+  renderCustom(p, t);
+  document.querySelectorAll("#simBtns button").forEach(b => b.setAttribute("aria-pressed", b.dataset.sim === state.sim));
+  document.querySelectorAll("#bgBtns button").forEach(b => b.setAttribute("aria-pressed", b.dataset.bg === state.bg));
+}
+function renderStatic(){
+  document.title = C.title;
+  $("title").textContent = C.title;
+  const n = C.palettes.length;
+  $("sub").innerHTML = (C.subtitle ? `<span>${esc(C.subtitle)}</span><span>·</span>` : "") +
+    `<span>${n} candidate palette${n === 1 ? "" : "s"}</span><span>·</span><span class="mono">config: ${esc(SOURCE)}</span>`;
+  $("encodes").innerHTML = C.encodes.length ? '<span>Colour encodes:</span>' + C.encodes.map(e => `<span class="chip"><b>${esc(e.field)}</b> ${esc(e.use || "")}</span>`).join("") : "";
+  $("encodes").hidden = !C.encodes.length;
+  $("dotLight").style.background = C.background; $("dotDark").style.background = C.darkBackground;
+  $("labLight").textContent = "Light" + (C.inUse === "light" ? " · in use" : "");
+  $("labDark").textContent = "Dark" + (C.inUse === "dark" ? " · in use" : "");
+  $("dTitle").textContent = C.dashboardTitle; $("dMeta").textContent = C.dashboardMeta;
+}
+
+$("tabs").addEventListener("click", e => {
+  const t = e.target.closest(".tab"); if(t){ state.cand = +t.dataset.i; render(); return; }
+  if(e.target.closest("#pick")){ state.picked = state.picked === state.cand ? null : state.cand; render(); }
+});
+$("pickpanel").addEventListener("click", e => {
+  if(e.target.closest("#pickClose")){ state.picked = null; render(); return; }
+  const b = e.target.closest("[data-copy]"); if(b) copyFrom($(b.dataset.copy), b);
+});
+$("simBtns").addEventListener("click", e => { const b = e.target.closest("button"); if(b){ state.sim = b.dataset.sim; render(); } });
+$("bgBtns").addEventListener("click", e => { const b = e.target.closest("button"); if(b){ state.bg = b.dataset.bg; render(); } });
+document.querySelector(".reset").addEventListener("click", () => document.querySelectorAll(".filterbar select").forEach(s => s.selectedIndex = 0));
+
+loadConfig().then(({ cfg, source }) => {
+  SOURCE = source; C = normalize(cfg);
+  const q = new URLSearchParams(location.search);
+  state.bg = q.get("bg") === "dark" || q.get("bg") === "light" ? q.get("bg") : C.inUse;
+  if(["none","protan","deutan","tritan","grey"].includes(q.get("sim"))) state.sim = q.get("sim");
+  const pq = q.get("palette");
+  if(pq){ const byName = C.palettes.findIndex(p => p.name.toLowerCase() === pq.toLowerCase()), byNum = parseInt(pq, 10) - 1;
+    state.cand = byName >= 0 ? byName : (byNum >= 0 && byNum < C.palettes.length ? byNum : 0); }
+  if(q.get("pick") === "1") state.picked = state.cand;
+  renderStatic(); render();
+  document.documentElement.dataset.mockupReady = "1";
+}).catch(e => fail("Could not start: " + e.message));
+})();
+</script>
+</body>
+</html>

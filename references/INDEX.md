@@ -1,8 +1,8 @@
 # Color Science References
 
-Curated transcripts, notes, and source material for the `color-expert` skill.
+Curated transcripts, notes, and source material for the `dataviz-colour-expert` skill.
 
-**186 files** — `historical/` (21), `contemporary/` (87), `techniques/` (78).
+**194 files**: `dataviz/` (7), `historical/` (21), `contemporary/` (87), `techniques/` (78), plus `general-colour.md`.
 
 This page is the cheap map: one line per file, grouped by directory, meant to be read whole. The
 one-liner is a pointer, not a summary — when a line looks right, open the file.
@@ -15,6 +15,40 @@ opening only when this page is too terse to choose between two files:
 - [`techniques/INDEX.md`](techniques/INDEX.md) — tools, libraries, methods
 - [`techniques/ONLINE-TOOLS.md`](techniques/ONLINE-TOOLS.md) — online pickers, generators, analysers
 - [`PDFS.md`](PDFS.md) — primary-source PDFs (gitignored, archive.org links preserved)
+
+## Data visualisation: primary tier
+
+Read these first for any chart, dashboard or map colour question. Datawrapper's notes lead; the
+other files below them support or deepen them. Where two disagree, the Datawrapper note wins.
+
+### Datawrapper (Lisa Charlotte Muth and colleagues), one note per topic
+
+- [`scale-types.md`](dataviz/scale-types.md): what colour encodes; categorical, sequential or diverging; building gradients; classed or unclassed; interpolation; keys.
+- [`categorical-palettes.md`](dataviz/categorical-palettes.md): hues or shades, how many colours, "other", distinguishability, semantic colours, consistency, order, keys, brand colours.
+- [`emphasis-and-grey.md`](dataviz/emphasis-and-grey.md): grey for context, up to four emphasis levels, data greys, text and title colour, when not to grey.
+- [`accessibility.md`](dataviz/accessibility.md): colour-vision deficiency, failing pairs, fixes, second channels, checks, WCAG and APCA for text, text on fills.
+- [`maps.md`](dataviz/maps.md): choropleth scale and class choice, normalisation, no-data grey, borders, symbol maps, bivariate, legends.
+- [`dark-mode-and-print.md`](dataviz/dark-mode-and-print.md): background lightness and saturation, dark palettes, text on dark, CMYK and print.
+- [`beautiful-colours.md`](dataviz/beautiful-colours.md): saturation and lightness before hue, avoiding pure hues, backgrounds, brand colours, building and testing a palette.
+
+### Other data-visualisation references
+
+- [`viridis-matplotlib-colormap-design.md`](techniques/viridis-matplotlib-colormap-design.md) — Smith & van der Walt, SciPy 2015. Perceptual uniformity = flat derivative of the colormap in perceptual space (in…
+- [`cusphanger-gamut-triangle-palettes.md`](techniques/cusphanger-gamut-triangle-palettes.md) — Wijffelaars 2009 palette model in OKLCH: quadratic-Bézier paths through the black–cusp–white gamut triangle…
+- [`wijffelaars-intuitive-color-palettes.md`](techniques/wijffelaars-intuitive-color-palettes.md) — Foundational algorithm for synthesizing lightness-ordered viz palettes from intuitive params (hue, saturation…
+- [`strom-least-wrong-colors-simulated-annealing.md`](techniques/strom-least-wrong-colors-simulated-annealing.md) — Optimization instead of construction: define a loss function over competing criteria, let simulated annealing search.
+- [`cubehelix-color-scheme.md`](techniques/cubehelix-color-scheme.md) — Dave Green's helical color scheme: spiral through RGB cube = monotonic brightness + hue variation.
+- [`color-buddy-palette-lint.md`](techniques/color-buddy-palette-lint.md) — ESLint for color palettes. 38 lint rules: WCAG contrast, CVD safety (3 types)…
+- [`colorandcontrast/accessibility.md`](contemporary/colorandcontrast/accessibility.md) — APCA, CVD, confusion lines, luminance
+- [`opponent-process-color-blindness.md`](contemporary/opponent-process-color-blindness.md) — 4 psychological primaries on 2 axes (red↔green, yellow↔blue). CVD = losing one axis.
+- [`gencolor-color-concept-association.md`](contemporary/gencolor-color-concept-association.md) — CHI '25 paper: use diffusion models to generate images for consistent color-concept extraction.
+
+## Secondary tier: general colour knowledge
+
+Everything below informs data-vis colour indirectly (colour spaces, perception, UI tokens, tools)
+or not at all (art, pigment, history). It loses to the primary tier on any conflict.
+
+- [`general-colour.md`](general-colour.md): the sections moved out of `SKILL.md` (art and generative modes, named hue ranges, pigment mixing, temperature, naming, history, full tool list).
 
 ## Historical
 
@@ -59,7 +93,6 @@ opening only when this page is too terse to choose between two files:
 
 ## Contemporary — colorandcontrast.com (full site scrape)
 
-- [`colorandcontrast/accessibility.md`](contemporary/colorandcontrast/accessibility.md) — APCA, CVD, confusion lines, luminance
 - [`colorandcontrast/color-effects.md`](contemporary/colorandcontrast/color-effects.md) — Abney, Bezold-Brücke, Helmholtz-Kohlrausch, Purkinje
 - [`colorandcontrast/color-models.md`](contemporary/colorandcontrast/color-models.md) — RGB, RYB, CMYK, additive, subtractive
 - [`colorandcontrast/color-properties.md`](contemporary/colorandcontrast/color-properties.md) — Hue, chroma, lightness, tone, tint, shade
@@ -102,7 +135,6 @@ opening only when this page is too terse to choose between two files:
 - [`fairchild-color-appearance-models.md`](contemporary/fairchild-color-appearance-models.md) — Canonical reference for appearance modeling: lightness, brightness, colorfulness, adaptation, surround…
 - [`forbidden-colors-impossible-colors.md`](contemporary/forbidden-colors-impossible-colors.md) — "Chimerical" colors opponent theory says you can't see.
 - [`gao-color-palette-generation-review.md`](contemporary/gao-color-palette-generation-review.md) — 2025 review of image-derived palette generation.
-- [`gencolor-color-concept-association.md`](contemporary/gencolor-color-concept-association.md) — CHI '25 paper: use diffusion models to generate images for consistent color-concept extraction.
 - [`gerritsen-color-wheel-spectral-perception.md`](contemporary/gerritsen-color-wheel-spectral-perception.md) — 1975 acetate overlays: CMY as spectral absorptions mapped to 3 cone types.
 - [`golden-paint-making.md`](contemporary/golden-paint-making.md) — Pigment grinding, binders, dispersion, paint formulation. 71 min.
 - [`green-warm-or-cool-spectral.md`](contemporary/green-warm-or-cool-spectral.md) — Spectral reflectance: green/purple are fundamentally neither warm nor cool.
@@ -121,7 +153,6 @@ opening only when this page is too terse to choose between two files:
 - [`nist-any-wavelength-laser-photonic-chip.md`](contemporary/nist-any-wavelength-laser-photonic-chip.md) — Brodnik/Papp et al., Nature 2026. Monolithic 3D photonic chip (tantala + thin-film lithium niobate on Si) converts…
 - [`oklab-perceptual-color-space-minecraft.md`](contemporary/oklab-perceptual-color-space-minecraft.md) — Best perceptual uniformity demo. Conversion pipeline. 201K views.
 - [`olo-newly-discovered-color.md`](contemporary/olo-newly-discovered-color.md) — 488nm laser on individual M-cones. Cone ratio impossible under natural light. 339K views.
-- [`opponent-process-color-blindness.md`](contemporary/opponent-process-color-blindness.md) — 4 psychological primaries on 2 axes (red↔green, yellow↔blue). CVD = losing one axis.
 - [`palette-based-photo-recoloring.md`](contemporary/palette-based-photo-recoloring.md) — Interactive recoloring by editing a compact palette.
 - [`physics-hypertextbook-color.md`](contemporary/physics-hypertextbook-color.md) — Glenn Elert's citable physics-of-color primer…
 - [`pixar-color-science-khan-academy.md`](contemporary/pixar-color-science-khan-academy.md) — Full 5-lesson series + bonus. SPD, RGB, HSL, contrast, correction, CIE diagram.
@@ -146,7 +177,6 @@ opening only when this page is too terse to choose between two files:
 - [`brucelindbloom-color-math.md`](techniques/brucelindbloom-color-math.md) — THE reference for color conversion equations: RGB↔XYZ matrices, chromatic adaptation (Bradford), Lab/LCH conversions…
 - [`censor-palette-analyser.md`](techniques/censor-palette-analyser.md) — Rust CLI for palette analysis. 20+ viz widgets all using CAM16UCS. Close color detection, similarity metrics…
 - [`choosing-colors-with-confidence.md`](techniques/choosing-colors-with-confidence.md) — Color Nerd's practical class. Opponent axes explained. Harmony = "how many hues × how much contrast" slider.
-- [`color-buddy-palette-lint.md`](techniques/color-buddy-palette-lint.md) — ESLint for color palettes. 38 lint rules: WCAG contrast, CVD safety (3 types)…
 - [`color-collapse-tone-mapping.md`](techniques/color-collapse-tone-mapping.md) — Dustin Brown: per-channel tone maps skew bright colors toward the "notorious six"; Clip/Reinhard/ACES/AgX/Khronos Neutral/OpenDRT compared, formulas.
 - [`color-cycling-indexed-palette-animation.md`](techniques/color-cycling-indexed-palette-animation.md) — Indexed color: pixels store a palette index; rotate a range of palette entries and a static image moves (water, fire…
 - [`color-description-library.md`](techniques/color-description-library.md) — Hex → human adjectives ("pale, delicate" or "lush, ablaze, bold").
@@ -165,9 +195,7 @@ opening only when this page is too terse to choose between two files:
 - [`colorsort-js.md`](techniques/colorsort-js.md) — Perceptual color sorting. FFT spectral processing. Powers PickyPalette.
 - [`coolors-co-not-generative.md`](techniques/coolors-co-not-generative.md) — 7,821 pre-made palettes hardcoded in JS bundle (`on=[[...]]`, 445KB of hex strings).
 - [`css-color-generation-technique.md`](techniques/css-color-generation-technique.md) — @meodai technique: generate base OKLCH colors…
-- [`cubehelix-color-scheme.md`](techniques/cubehelix-color-scheme.md) — Dave Green's helical color scheme: spiral through RGB cube = monotonic brightness + hue variation.
 - [`culori-color-spaces-api.md`](techniques/culori-color-spaces-api.md) — Foundational color library: 30 spaces (sRGB→OKLCH→Jzazbz→ICtCp), 10 distance metrics (CIEDE2000, HyAB...)…
-- [`cusphanger-gamut-triangle-palettes.md`](techniques/cusphanger-gamut-triangle-palettes.md) — Wijffelaars 2009 palette model in OKLCH: quadratic-Bézier paths through the black–cusp–white gamut triangle…
 - [`designbook-reactive-design-token-spec.md`](techniques/designbook-reactive-design-token-spec.md) — Reactive TypeScript constraint system: encode the design decision, not the fixed color.
 - [`digital-color-fidget.md`](techniques/digital-color-fidget.md) — Multi-ring harmony tool + ISCC-NBS Picker, OSA-UCS, Gamut Mask, Spiral Palette.
 - [`dittotones-palette-from-systems.md`](techniques/dittotones-palette-from-systems.md) — Generate full shade scales by extracting "perceptual DNA" (lightness/chroma curves) from Tailwind/Radix and applying…
@@ -209,10 +237,7 @@ opening only when this page is too terse to choose between two files:
 - [`skin-tones-color-mixing-youthforia.md`](techniques/skin-tones-color-mixing-youthforia.md) — Skin tones curve OUTWARD in chroma as they darken (Monk Scale). Adding black → grayer = wrong direction.
 - [`spectraljs-pigment-mixing.md`](techniques/spectraljs-pigment-mixing.md) — Open-source Kubelka-Munk pigment mixing. Blue+yellow=green. GLSL shaders.
 - [`spectrimage-color-spectrum-visualization.md`](techniques/spectrimage-color-spectrum-visualization.md) — Amanda Hinton's two-view image tool ("spectrum = fact, palette = feeling").
-- [`strom-least-wrong-colors-simulated-annealing.md`](techniques/strom-least-wrong-colors-simulated-annealing.md) — Optimization instead of construction: define a loss function over competing criteria, let simulated annealing search.
 - [`two-color-combinations-toolkit.md`](techniques/two-color-combinations-toolkit.md) — Ruxandra Duru's framework for judging pairs by the amount of stimulation they create rather than harmony labels alone.
 - [`tyler-hobbs-generative-color.md`](techniques/tyler-hobbs-generative-color.md) — Practical techniques: HSB not RGB, selective randomization, gradients mapped to variables…
-- [`viridis-matplotlib-colormap-design.md`](techniques/viridis-matplotlib-colormap-design.md) — Smith & van der Walt, SciPy 2015. Perceptual uniformity = flat derivative of the colormap in perceptual space (in…
 - [`w3c-css-color-4-and-5.md`](techniques/w3c-css-color-4-and-5.md) — Normative browser color specs. CSS Color 4 covers lab/lch/oklab/oklch, `color()`, interpolation, and gamut mapping…
-- [`wijffelaars-intuitive-color-palettes.md`](techniques/wijffelaars-intuitive-color-palettes.md) — Foundational algorithm for synthesizing lightness-ordered viz palettes from intuitive params (hue, saturation…
 - [`youre-wrong-about-color-harmony.md`](techniques/youre-wrong-about-color-harmony.md) — 65K views. Hue-first harmony (complementary/triadic) is useless.
