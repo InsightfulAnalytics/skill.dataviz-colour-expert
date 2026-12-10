@@ -102,7 +102,10 @@ Creating a palette always runs through HTML mockups the user can see, not a list
    lightness spread, how emphasis works), not as shades of one idea.
 3. **Build the mockup.** Copy `assets/palette-mockup.html` into a throwaway prototype folder in the
    project, named so it reads as a prototype, and fill its `mockup-config` block (palettes,
-   background, what colour encodes). Add the user's charts through `customCharts` or
+   background, what colour encodes). When colour also carries status, give each palette a `status`
+   object (good and bad text steps, plus lighter or darker mark steps) so the page checks the
+   good-bad lightness gap under colour-blind simulation; give `secondary` for a second emphasis
+   tier. Add the user's charts through `customCharts` or
    `window.addMockupChart` **alongside** the standard samples, never in place of them. The usage
    comment at the top of the template documents every key.
 4. **Open it.** By default a local HTML file in the browser (`?config=<file>` loads a JSON beside it).

@@ -24,8 +24,19 @@ Fill it in: edit the JSON block with id "mockup-config" below. Keys:
   dashboardTitle, dashboardMeta        optional heading and meta line of the dashboard frame
   encodes                  optional chips: [{ "field": "Product line", "use": "categorical, 6" }]
   palettes                 [{ "name", "note"?, "categorical": [hex...], "sequential": [hex...],
-                              "diverging": [hex...], "emphasis"?: hex, "grey"?: hex }]
+                              "diverging": [hex...], "emphasis"?: hex, "grey"?: hex,
+                              "secondary"?: hex,
+                              "status"?: { "good", "bad", "warning"?, "goodMark"?, "badMark"? } }]
                            Ramps run low to high; a diverging ramp has its neutral in the middle.
+                           grey is the context grey for marks (not a text colour). secondary is an
+                           optional second emphasis tier: a lighter, less saturated step of the
+                           emphasis hue, drawn on the emphasis sample's second line. status holds the
+                           status text steps (good, bad, warning: 4.5:1 for text) and, optionally,
+                           lighter or darker mark steps (goodMark, badMark: 3:1) for bars and dots;
+                           without mark steps the text steps colour marks too. With status set, the
+                           KPI deltas take the text steps with an arrow, a gain-and-loss chart is
+                           drawn, the waterfall kind uses the mark steps, and Pick writes status into
+                           the Power BI good and bad keys.
                            Any of the three scale arrays may be left out: charts that need it show
                            "not supplied".
   customCharts             optional charts of the user's own, drawn in a "Your charts" section after
@@ -53,7 +64,7 @@ A one-off chart written in JS: add a script after the page's own script:
       title: "Margin by store", scale: "sequential",   // scale is optional; caption and span too
       render(svg, palette, theme) {
         // svg: an empty <svg> with viewBox "0 0 400 200" (change it if you need).
-        // palette: { name, note, categorical, sequential, diverging, emphasis, grey } (missing = null)
+        // palette: { name, note, categorical, sequential, diverging, emphasis, grey, secondary, status } (missing = null)
         // theme: { mode, background, card, text, muted, grid, line, context }
         svg.innerHTML = '<rect x="10" y="10" width="80" height="40" fill="' + palette.sequential[3] + '"/>';
       }
@@ -179,6 +190,8 @@ data-mockup-ready="1".
   .strip{display:flex;height:38px;border-radius:5px;overflow:hidden}
   .strip div{flex:1}
   .checks{margin-top:12px;padding:8px 0 0}
+  #cStat{margin-top:14px;max-width:760px}
+  #cStat .sth{font-size:12px;margin:0 0 6px}
   .metrics{display:flex;margin-bottom:8px}
   .metrics div{flex:1;text-align:center;font-size:10.5px;line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums}
   .metrics div b{display:block;color:var(--ink);font-weight:600}
@@ -279,6 +292,7 @@ data-mockup-ready="1".
       <div class="pgrid">
         <div id="cCat"></div><div id="cSeq"></div><div id="cDiv"></div>
       </div>
+      <div id="cStat"></div>
     </div>
   </section>
 
@@ -298,6 +312,7 @@ data-mockup-ready="1".
       <div class="card s2 sim"><h3>North pulls ahead <span class="type">emphasis</span></h3><div class="cap">Revenue index, one series on grey</div><div id="chEmph"></div></div>
       <div class="card s3 sim"><h3>Orders by weekday and week <span class="type">sequential</span></h3><div class="cap" id="capHeat">Orders per day, binned into classes</div><div id="chHeat"></div></div>
       <div class="card s3 sim"><h3>Change in revenue by district <span class="type">diverging</span></h3><div class="cap">Versus last year, tile map</div><div id="chTiles"></div></div>
+      <div class="card s6 sim" id="cardStatus" hidden><h3>Profit against plan by store <span class="type">status</span></h3><div class="cap">Gains in the good mark step, losses in the bad mark step, every bar signed and labelled</div><div id="chStatus"></div></div>
     </div>
 
     <section class="yours" id="yours" hidden>
@@ -364,6 +379,14 @@ function normList(arr, where){
   arr.forEach(h => { const n = normHex(h); if(n) out.push(n); else warn(where + ': "' + h + '" is not a hex colour; skipped.'); });
   return out.length ? out : null;
 }
+function normStatus(st, name, one){
+  if(st == null) return null;
+  if(typeof st !== "object"){ warn(name + " status is not an object; treated as not supplied."); return null; }
+  const o = {}; ["good","bad","warning","goodMark","badMark"].forEach(k => { const n = one(st[k], "status." + k); if(n) o[k] = n; });
+  if(!o.good || !o.bad){ warn(name + " status needs both good and bad; treated as not supplied."); return null; }
+  o.goodMark = o.goodMark || o.good; o.badMark = o.badMark || o.bad;
+  return o;
+}
 function normalize(raw){
   raw = raw && typeof raw === "object" ? raw : {};
   const c = Object.assign({}, DEFAULTS, raw);
@@ -377,9 +400,10 @@ function normalize(raw){
       categorical: normList(p.categorical, name + " categorical"),
       sequential: normList(p.sequential, name + " sequential"),
       diverging: normList(p.diverging, name + " diverging"),
-      emphasis: one(p.emphasis, "emphasis"), grey: one(p.grey, "grey") };
+      emphasis: one(p.emphasis, "emphasis"), grey: one(p.grey, "grey"), secondary: one(p.secondary, "secondary"),
+      status: normStatus(p.status, name, one) };
   });
-  if(!c.palettes.length){ warn("The config has no palettes."); c.palettes = [{ name:"No palette", note:"", categorical:null, sequential:null, diverging:null, emphasis:null, grey:null }]; }
+  if(!c.palettes.length){ warn("The config has no palettes."); c.palettes = [{ name:"No palette", note:"", categorical:null, sequential:null, diverging:null, emphasis:null, grey:null, secondary:null, status:null }]; }
   c.encodes = Array.isArray(raw.encodes) ? raw.encodes : [];
   c.customCharts = Array.isArray(raw.customCharts) ? raw.customCharts : [];
   return c;
@@ -512,10 +536,13 @@ function chartEmph(p){
   const Y = v => y1 - (y1-y0)*(v-vmin)/(vmax-vmin);
   const ctx = p.grey ? ` style="stroke:${p.grey}"` : "";
   let s = `<svg viewBox="0 0 ${W} ${H}">` + yAxis(x0,x1,y0,y1,vmin,vmax,5,v=>v.toFixed(0)) + xLabels(MONTHS,x0,x1,y1+15);
-  emph.forEach((l,i) => { if(i) s += `<path class="ctx"${ctx} d="${path(l.map((v,k)=>[sx(k,12,x0,x1),Y(v)]))}"/>`; });
+  emph.forEach((l,i) => { if(i && !(i === 1 && p.secondary)) s += `<path class="ctx"${ctx} d="${path(l.map((v,k)=>[sx(k,12,x0,x1),Y(v)]))}"/>`; });
+  if(p.secondary){ s += `<path d="${path(emph[1].map((v,k)=>[sx(k,12,x0,x1),Y(v)]))}" fill="none" stroke="${p.secondary}" stroke-width="2.2"/>`;
+    s += `<circle cx="${x1}" cy="${Y(emph[1][11])}" r="3" fill="${p.secondary}"/><text class="lbl" x="${x1+8}" y="${Y(emph[1][11])+4}">${EREG[1]}</text>`; }
   s += `<path d="${path(emph[0].map((v,k)=>[sx(k,12,x0,x1),Y(v)]))}" fill="none" stroke="${col}" stroke-width="3"/>`;
   s += `<circle cx="${x1}" cy="${Y(emph[0][11])}" r="4" fill="${col}"/><text class="lbl" style="font-weight:600" x="${x1+8}" y="${Y(emph[0][11])+4}">North</text>`;
-  const restY = Y(emph.slice(1).reduce((a,l)=>a+l[11],0)/5);
+  const rest = emph.slice(p.secondary ? 2 : 1); let restY = Y(rest.reduce((a,l)=>a+l[11],0)/rest.length);
+  if(p.secondary){ const yS = Y(emph[1][11]); if(Math.abs(restY - yS) < 13) restY = restY >= yS ? yS + 13 : yS - 13; }
   s += `<text class="lblm" x="${x1+8}" y="${restY+4}">Other regions</text>`;
   return s + '</svg>';
 }
@@ -547,6 +574,17 @@ function chartTiles(p){
   s += `<g class="ax">` + Array.from({length:n-1}, (_,k) => { const i = k+1, v = Math.round(-DIVR + 2*DIVR*i/n);
     return `<text x="${(lx+i*lw-1).toFixed(1)}" y="${ly+25}" text-anchor="middle">${v > 0 ? "+" + v : v}%</text>`; }).join("");
   s += `<text x="${lx}" y="${ly-5}">Down vs last year</text><text x="${(lx+n*lw-2).toFixed(1)}" y="${ly-5}" text-anchor="end">Up vs last year</text></g>`;
+  return s + '</svg>';
+}
+const STORES = [["Harbour",42],["Old Town",31],["Airport",18],["Mall",9],["Station",-6],["Riverside",-14],["Hillside",-27]];
+function chartStatus(p){
+  const st = p.status; if(!st) return "";
+  const W=1200,H=40+STORES.length*26,x0=110,mid=600,sc=12;
+  let s = `<svg viewBox="0 0 ${W} ${H}"><g class="ax"><line class="gl" x1="${mid}" x2="${mid}" y1="6" y2="${H-6}"/></g>`;
+  STORES.forEach(([n,v],i) => { const y = 14 + i*26, w = Math.abs(v)*sc, x = v < 0 ? mid - w : mid, f = v < 0 ? st.badMark : st.goodMark, tc = v < 0 ? st.bad : st.good;
+    s += `<g class="ax"><text x="${x0}" y="${y+13}" text-anchor="end" style="font-size:11px">${n}</text></g>`;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="18" fill="${f}"/>`;
+    s += `<text x="${v < 0 ? x - 6 : x + w + 6}" y="${y+13}" text-anchor="${v < 0 ? "end" : "start"}" style="font-size:11px;font-weight:600" fill="${tc}">${v < 0 ? "▼ " : "▲ +"}${v}k</text>`; });
   return s + '</svg>';
 }
 function spark(vals, color, W=90, H=34){
@@ -612,6 +650,32 @@ function checksDiv(p, card){
     `<li>${ok(mp[0] >= 5)}<span>Min neighbour distance ΔE ${f1(mp[0])} (steps ${mp[1]+1} and ${mp[2]+1})</span></li>` +
     `<li>${ok(wc[0] >= 4)}<span>Worst neighbours under CVD: ΔE ${f1(wc[0])} (${wc[3]}, steps ${wc[1]+1} and ${wc[2]+1})</span></li>` +
     `<li>${pill('info','note')}<span>${n % 2 ? 'Midpoint' : 'Centre pair'} vs card ${f1(mid)}:1${mid < 1.3 ? '; it reads as no data, so mark missing values apart' : ''}</span></li></ul>`;
+}
+
+function checksStatus(p, card){
+  const st = p.status; if(!st && !p.secondary) return "";
+  let cols = [], s = "";
+  if(st){
+    cols = [st.good, st.bad].concat(st.warning ? [st.warning] : [], st.goodMark !== st.good ? [st.goodMark] : [], st.badMark !== st.bad ? [st.badMark] : []);
+    const txt = [st.good, st.bad].concat(st.warning ? [st.warning] : []).map(h => [h, contrast(h, card)]), lowT = txt.filter(x => x[1] < 4.5);
+    const marks = [st.goodMark, st.badMark].map(h => [h, contrast(h, card)]), lowM = marks.filter(x => x[1] < 3);
+    const gL = Math.abs(Lok(st.goodMark) - Lok(st.badMark)), dD = dE(st.goodMark, st.badMark, "deutan"), dP = dE(st.goodMark, st.badMark, "protan");
+    s += `<li>${ok(!lowT.length)}<span>Status text steps at 4.5:1 or more against the card${lowT.length ? ': ' + lowT.map(x => x[0] + ' ' + f1(x[1]) + ':1').join(', ') + ' fall short' : ''}</span></li>` +
+      `<li>${ok(!lowM.length)}<span>Status marks at 3:1 or more${lowM.length ? ': ' + lowM.map(x => x[0] + ' ' + f1(x[1]) + ':1').join(', ') + ' fall short' : ''}</span></li>` +
+      `<li>${ok(gL >= 15)}<span>Good and bad marks differ by ${f1(gL)} L (target 15 or more, so they stay apart for red-blind and green-blind readers); ΔE deutan ${f1(dD)}, protan ${f1(dP)}</span></li>`;
+    if(p.categorical){ let w = [Infinity, "", ""]; p.categorical.forEach(c => [st.good, st.bad, st.warning].filter(Boolean).forEach(h => { const d = dE(c, h); if(d < w[0]) w = [d, c, h]; }));
+      s += `<li>${ok(w[0] >= 15)}<span>Nearest series colour to a status colour: ${w[1]} vs ${w[2]}, ΔE ${f1(w[0])} (15 or more keeps a series from reading as a status)</span></li>`; }
+    if(p.grey) s += `<li>${ok(Math.abs(Lok(st.badMark) - Lok(p.grey)) >= 10)}<span>Bad mark vs grey: ${f1(Math.abs(Lok(st.badMark) - Lok(p.grey)))} L apart (a colour beside a grey of the same lightness disappears for green-blind readers)</span></li>`;
+  }
+  if(p.emphasis && p.grey) s += `<li>${ok(Math.abs(Lok(p.emphasis) - Lok(p.grey)) >= 10)}<span>Emphasis vs grey: ${f1(Math.abs(Lok(p.emphasis) - Lok(p.grey)))} L apart (target 10 or more)</span></li>`;
+  if(p.secondary){
+    const cs = contrast(p.secondary, card), lo = p.emphasis ? Lok(p.emphasis) : -1, ls = Lok(p.secondary), lg = p.grey ? Lok(p.grey) : 101;
+    const chroma = h => { const o = oklab(lin(h)); return Math.hypot(o[1], o[2]); };
+    const between = ls > lo + 5 && (!p.grey || chroma(p.secondary) > chroma(p.grey) + 0.03);
+    s += `<li>${ok(cs >= 3 && between)}<span>Secondary tier ${p.secondary}: ${f1(cs)}:1, L ${ls.toFixed(0)}${p.emphasis ? ' (emphasis L ' + lo.toFixed(0) + ')' : ''}; it should be lighter than the emphasis, more colourful than the grey and still 3:1</span></li>`;
+    cols = cols.concat(p.emphasis ? [p.emphasis] : [], [p.secondary], p.grey ? [p.grey] : []);
+  }
+  return '<h3 class="sth">Status and emphasis</h3>' + metricRow(cols, card) + '<ul class="sum">' + s + '</ul>';
 }
 
 /* ---------- your charts: built-in kinds ---------- */
@@ -799,8 +863,8 @@ const KINDS = {
   "waterfall": {
     sample(){ return [{label:"Last year",value:120,total:true},{label:"New",value:34},{label:"Upsell",value:18},{label:"Churn",value:-26},{label:"Discounts",value:-12},{label:"Price",value:9},{label:"This year",total:true}]; },
     draw(d, c){
-      const a = c.arr, up = c.sc === "categorical" ? a[0] : c.sc === "diverging" ? a[a.length-1] : c.strong;
-      const down = c.sc === "categorical" ? a[1 % a.length] : c.sc === "diverging" ? a[0] : a[Math.floor((a.length-1)/2)];
+      const a = c.arr, st = c.p.status, up = st ? st.goodMark : c.sc === "categorical" ? a[0] : c.sc === "diverging" ? a[a.length-1] : c.strong;
+      const down = st ? st.badMark : c.sc === "categorical" ? a[1 % a.length] : c.sc === "diverging" ? a[0] : a[Math.floor((a.length-1)/2)];
       let run = 0; const bars = d.map(r => { if(r.total){ const v = r.value != null && !isNaN(+r.value) ? +r.value : run; run = v; return { a:0, b:v, kind:"total", v, label:r.label }; }
         const v = +r.value || 0, b0 = run; run += v; return { a:b0, b:run, kind: v < 0 ? "down" : "up", v, label:r.label }; });
       const levels = bars.flatMap(b => [b.a, b.b]), nr = niceRange(Math.min(0, ...levels), Math.max(...levels)), lo = nr.lo, hi = nr.hi;
@@ -817,7 +881,7 @@ const KINDS = {
   }
 };
 
-function paletteOut(p){ return { name:p.name, note:p.note || null, categorical:p.categorical, sequential:p.sequential, diverging:p.diverging, emphasis:p.emphasis, grey:p.grey }; }
+function paletteOut(p){ return { name:p.name, note:p.note || null, categorical:p.categorical, sequential:p.sequential, diverging:p.diverging, emphasis:p.emphasis, grey:p.grey, secondary:p.secondary || null, status:p.status || null }; }
 function customCard(title, kindLabel, scale, caption, span){
   const card = document.createElement("div");
   card.className = "card sim s" + ([2,3,6].includes(+span) ? +span : 2);
@@ -865,15 +929,22 @@ function pickTexts(p){
   const th = { name: p.name, dataColors: p.categorical || p.sequential || p.diverging || [] };
   const div = p.diverging, notes = [];
   if(div && div.length > 2){ th.minimum = div[0]; th.center = div[Math.floor(div.length/2)]; th.maximum = div[div.length-1]; }
-  if(p.emphasis || p.grey){
+  if(p.status){
+    th.good = p.status.good; th.bad = p.status.bad;
+    notes.push("good and bad are the status text steps." + (p.status.goodMark !== p.status.good || p.status.badMark !== p.status.bad ? " The mark steps have no theme key: set them on the visuals or through a measure." : ""));
+    if(p.status.warning) notes.push("Warning " + p.status.warning + " has no theme key: set it where a warning band is drawn.");
+    if(p.emphasis) notes.push("Emphasis " + p.emphasis + (p.secondary ? " and the secondary tier " + p.secondary : "") + " have no theme key: set them on the highlighted series.");
+    if(p.grey) notes.push("The context grey " + p.grey + " is for marks; Power BI's neutral key also colours text, so set it to a text-safe grey of your own.");
+  } else if(p.emphasis || p.grey){
     const good = div ? div[div.length-1] : p.emphasis, bad = div ? div[0] : null, neutral = p.grey || (div ? div[Math.floor(div.length/2)] : null);
     if(good) th.good = good; if(neutral) th.neutral = neutral; if(bad) th.bad = bad;
     if(p.emphasis && div) notes.push("Emphasis " + p.emphasis + " has no theme key here: set it on the highlighted series.");
-    if(p.emphasis && !div) notes.push("good is the emphasis colour; bad is left out (no diverging scale).");
+    if(p.emphasis && !div) notes.push("good is the emphasis colour; bad is left out (no diverging scale). Add a status object for real status colours.");
   }
   const css = [":root {"];
   [["cat", p.categorical], ["seq", p.sequential], ["div", p.diverging]].forEach(([k, arr]) => { if(arr) arr.forEach((h,i) => css.push(`  --${k}-${i+1}: ${h};`)); });
-  if(p.emphasis) css.push(`  --emphasis: ${p.emphasis};`); if(p.grey) css.push(`  --grey: ${p.grey};`);
+  if(p.emphasis) css.push(`  --emphasis: ${p.emphasis};`); if(p.secondary) css.push(`  --emphasis-secondary: ${p.secondary};`); if(p.grey) css.push(`  --grey: ${p.grey};`);
+  if(p.status) Object.entries(p.status).forEach(([k,v]) => css.push(`  --status-${k.replace(/Mark$/, "-mark")}: ${v};`));
   css.push("}");
   return { json: JSON.stringify(clean, null, 2), theme: JSON.stringify(th, null, 2), css: css.join("\n"), notes };
 }
@@ -924,7 +995,11 @@ function render(){
   $("cSeq").innerHTML = checksSeq(p, card);
   $("cDiv").innerHTML = checksDiv(p, card);
   const kcol = p.emphasis || (p.categorical && p.categorical[0]) || (p.sequential && p.sequential[p.sequential.length-1]) || (p.diverging && p.diverging[p.diverging.length-1]) || t.text;
-  $("kpis").innerHTML = KPIS.map(k => `<div class="kpi sim"><div><div class="l">${k.l}</div><div class="v">${k.v}</div><div class="d">${k.d}</div></div>${spark(k.s, kcol)}</div>`).join("");
+  const delta = d => { if(!p.status) return esc(d); const m = /^([+-][^ ]+)(.*)$/.exec(d); if(!m) return esc(d);
+    const neg = m[1][0] === "-"; return `<b style="color:${neg ? p.status.bad : p.status.good}">${neg ? "▼" : "▲"} ${esc(m[1])}</b>${esc(m[2])}`; };
+  $("kpis").innerHTML = KPIS.map(k => `<div class="kpi sim"><div><div class="l">${k.l}</div><div class="v">${k.v}</div><div class="d">${delta(k.d)}</div></div>${spark(k.s, kcol)}</div>`).join("");
+  $("cStat").innerHTML = checksStatus(p, card);
+  $("cardStatus").hidden = !p.status; $("chStatus").innerHTML = chartStatus(p);
   $("chLines").innerHTML = chartLines(p);
   $("chBars").innerHTML = chartBars(p);
   $("chEmph").innerHTML = chartEmph(p);
